@@ -1,8 +1,9 @@
 // Reads and writes the balls that have been played.
 import type pg from 'pg';
-import type { BallMessage } from '../../../shared/messages.ts';
+import type { BallMessage, Delivery } from '../../../shared/messages.ts';
 import type { CommentaryBook } from '../ai/commentary.ts';
 import { nextPosition, scriptForRun, type Position } from '../sim/schedule.ts';
+import { scorePredictions } from './predictions.ts';
 import type { Scripts } from './scripts.ts';
 
 interface BallRow {
@@ -76,24 +77,33 @@ export class BallStore {
   }
 
   /**
-   * Plays the next ball: moves the match on and saves the ball, both or neither.
+   * Locks the match until the transaction ends, and says where it is. Anything else that
+   * locks this match waits its turn, so the position cannot change in the meantime.
+   */
+  async lockMatch(matchId: string, connection: pg.PoolClient) {
+    const { rows } = await connection.query<{ last_seq: string; run: number; ball_no: number }>(
+      'SELECT last_seq, run, ball_no FROM matches WHERE id = $1 FOR UPDATE',
+      [matchId],
+    );
+    const { last_seq: lastSeq, run, ball_no: ballNo } = rows[0];
+    /** Every ball of the match being played, including the ones to come. */
+    const script = run === 0 ? [] : this.script(scriptForRun(run, this.scriptIds));
+    const newestBall: Delivery | undefined = script[ballNo - 1];
+    return { lastSeq: Number(lastSeq), run, ballNo, script, newestBall };
+  }
+
+  /**
+   * Plays the next ball: moves the match on, saves the ball and scores the predictions if the
+   * over has ended. Either all of it happens or none of it.
    * It uses the match loop's own connection, so it never waits behind other work for one.
    * If it fails, the caller must close the connection, which undoes everything since BEGIN.
    */
   async playNext(matchId: string, connection: pg.PoolClient): Promise<BallMessage> {
     await connection.query('BEGIN');
-    // FOR UPDATE makes anything else that changes this match wait its turn.
-    const { rows } = await connection.query<{ last_seq: string; run: number; ball_no: number }>(
-      'SELECT last_seq, run, ball_no FROM matches WHERE id = $1 FOR UPDATE',
-      [matchId],
-    );
-    const match = rows[0];
-    const next = nextPosition(
-      { run: match.run, ballNo: match.ball_no },
-      match.run === 0 ? 0 : this.script(scriptForRun(match.run, this.scriptIds)).length,
-    );
+    const match = await this.lockMatch(matchId, connection);
+    const next = nextPosition(match, match.script.length);
     const row: BallRow = {
-      seq: String(Number(match.last_seq) + 1),
+      seq: String(match.lastSeq + 1),
       run: next.run,
       script_id: scriptForRun(next.run, this.scriptIds),
       ball_no: next.ballNo,
@@ -108,11 +118,13 @@ export class BallStore {
        VALUES ($1, $2, $3, $4, $5, $6)`,
       [matchId, row.seq, row.run, row.script_id, row.ball_no, row.created_at],
     );
+    const ball = this.toMessage(matchId, row);
+    await scorePredictions(connection, ball, this.script(row.script_id));
     await connection.query('COMMIT');
-    return this.toMessage(matchId, row);
+    return ball;
   }
 
-  private script(id: number) {
+  private script(id: number): Delivery[] {
     const script = this.scripts.get(id);
     if (!script) throw new Error(`There is no script ${id}`);
     return script;

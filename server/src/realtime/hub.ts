@@ -1,7 +1,7 @@
 // Sends every ball of one match to every connected fan.
 import type pg from 'pg';
 import type { WebSocket } from 'ws';
-import type { BallMessage, HistoryMessage } from '../../../shared/messages.ts';
+import type { BallMessage, HistoryMessage, ServerMessage } from '../../../shared/messages.ts';
 import type { BallStore } from '../db/balls.ts';
 import { RecentBalls } from './recentBalls.ts';
 
@@ -17,6 +17,8 @@ export class MatchHub {
   private readonly store: BallStore;
   /** Each live fan, with the last seq they already had when they joined. */
   private readonly live = new Map<WebSocket, number>();
+
+  private readonly ballListeners: ((ball: BallMessage) => void)[] = [];
 
   /** Finishes when all the work asked for so far is done. See inTurn. */
   private lastJob: Promise<unknown> = Promise.resolve();
@@ -63,15 +65,26 @@ export class MatchHub {
     }
   }
 
+  /** Calls the listener with every ball, once it has been sent to the fans. */
+  onBall(listener: (ball: BallMessage) => void): void {
+    this.ballListeners.push(listener);
+  }
+
   publish(ball: BallMessage): void {
     const text = this.recent.add(ball);
     for (const [socket, alreadyHas] of this.live) {
       // During a deploy a fan can arrive from the old copy knowing a ball we are only now
       // reading from the database. Sending it again would be a repeat.
       if (ball.seq <= alreadyHas) continue;
-      if (socket.bufferedAmount > MAX_WAITING_BYTES) socket.terminate();
-      else socket.send(text);
+      sendOrCutOff(socket, text);
     }
+    for (const listener of this.ballListeners) listener(ball);
+  }
+
+  /** Sends a message that is not a ball, such as chat, to every live fan. It is not replayed. */
+  send(message: Exclude<ServerMessage, BallMessage>): void {
+    const text = JSON.stringify(message);
+    for (const socket of this.live.keys()) sendOrCutOff(socket, text);
   }
 
   /** Sends a fan every ball after `since`, in order, and then keeps them live. */
@@ -107,6 +120,11 @@ export class MatchHub {
       sentUpTo = batch[batch.length - 1].seq;
     }
   }
+}
+
+function sendOrCutOff(socket: WebSocket, text: string): void {
+  if (socket.bufferedAmount > MAX_WAITING_BYTES) socket.terminate();
+  else socket.send(text);
 }
 
 /** Resolves when the network has taken the whole batch, so a slow fan cannot fill our memory. */

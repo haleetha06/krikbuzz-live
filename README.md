@@ -2,7 +2,7 @@
 
 A phone-first live match centre for **simulated** cricket matches. Every match, team and player is invented.
 
-So far: a demo match that never stops, with a new ball every 2.5 seconds sent to every connected fan, and accounts with fan and admin roles. The scoreboard screens come next.
+So far: a demo match that never stops, with a new ball every 2.5 seconds sent to every connected fan, accounts with fan and admin roles, predictions with a live leaderboard, moderated fan chat, a line of commentary for every ball, and "Ask the match". The scoreboard screens come next.
 
 ## Run it on your computer
 
@@ -25,7 +25,7 @@ While changing code, run `npm run dev:server` and `npm run dev:web` in two termi
 | `npm run migrate` | Creates or updates the database tables |
 | `npm run typecheck` | Checks the types in the server, tests and web app |
 | `npm run lint` | Looks for likely mistakes |
-| `npm run test:unit` | Checks the cricket rules, the simulator and the replay logic |
+| `npm run test:unit` | Checks the cricket and prediction rules, the simulator and the replay logic |
 | `npm run test:contract` | Calls the API and the live feed and checks each answer (needs the database) |
 | `npm run test:clients` | Connects 50 fans and fails if any ball is missed, repeated, out of order or over 1 second late |
 | `npm run build` | Builds the web app into `web/dist` |
@@ -37,6 +37,7 @@ While changing code, run `npm run dev:server` and `npm run dev:web` in two termi
 | `server/src` | The API server. It also serves the built web app. |
 | `server/src/ai` | The Gemini client, commentary and its checks, and "Ask the match" |
 | `server/src/auth` | Passwords, login tokens and role checks |
+| `server/src/chat` | The chat limit and moderation: a word list first, then Gemini if there is a key |
 | `server/src/engine` | Cricket scoring rules, with no database or network |
 | `server/src/sim` | Makes up the matches and plays a ball every 2.5 seconds |
 | `server/src/realtime` | Sends balls to fans and replays the ones they missed |
@@ -56,11 +57,29 @@ While changing code, run `npm run dev:server` and `npm run dev:web` in two termi
 | `GET /api/matches/:id/balls?since=<seq>` | `{"balls":[...]}`, every ball after `seq` |
 | `WS /ws?matchId=<id>&since=<seq>` | Every ball after `seq`, then each new ball as it happens |
 | `POST /api/matches/:id/ask` `{question}` | `{"answer","answered","ballSeq"}`. `answered` is false when the match data can't answer. Needs a login. 429 after 30 questions in a minute. |
+| `GET /api/matches/:id/chat` | `{"messages":[...]}`, the newest 50, oldest first. No login needed. |
+| `POST /api/matches/:id/chat` `{text}` | 201 `{"message"}`. 400 if empty or over 300 characters, 401 without a token, 422 if abusive, 429 after 5 messages in 10 seconds. |
+| `POST /api/matches/:id/predictions` `{innings,over,bucket}` | 201 `{"prediction"}`. `bucket` is `0-5`, `6-10` or `11+`. 409 if the over has started or you already predicted it. Needs a login. |
+| `GET /api/matches/:id/predictions` | `{"predictions":[...]}`, your own newest 20. Needs a login. |
+| `GET /api/matches/:id/leaderboard` | `{"leaderboard":[{"rank","userId","name","points"}]}`, best first |
 | `POST /api/matches/:id/simulate` `{balls}` | Admin only. Plays 1 to 36 balls at once. 401 without a token, 403 for a fan. |
 
 Send the token as `Authorization: Bearer <token>`. Everyone who signs up is a fan. The only admin is the account in the server's `ADMIN_EMAIL` and `ADMIN_PASSWORD` settings.
 
+New chat messages reach every connected fan on the same WebSocket, as `{"type":"chat","message":{...}}`. Missed chat is not replayed, so the app loads the newest 50 again after it reconnects.
+
 **Known limit:** a new fan who connects to the WebSocket with `since=0` gets the newest 1,000 balls (about 40 minutes), because sending the whole history to everyone who opens the app would be slow. A `history` message sent first says `"truncated": true` when this happens. Any other `since` gets every ball after it, and the API returns the full history for `since=0`.
+
+## Predictions
+
+- A fan picks how many runs an over will bring, extras included. Any later over of the match is open until its first ball.
+- The right bucket earns 10 points and the one next to it 3. If an innings ends in the middle of an over, that over is scored on the runs it had. Predictions for overs that are never bowled become `void`.
+- **Locking:** saving a prediction and playing a ball both lock the same row in the `matches` table. A prediction is either saved before the over's first ball or refused.
+- **One per over:** the table's primary key allows one row per fan per over, so two requests at once still save only one.
+- **Scoring** happens in the same transaction that saves the last ball of the over. After it, a `leaderboard` message with the best 50 fans goes to everyone on the WebSocket.
+- Points add up across all the demo's matches. A tie goes to the fan who got there first.
+
+**Known limit:** the first over of each new match can't be predicted, because `{innings, over}` can only name overs of the match being played.
 
 ## How the AI is kept honest
 
