@@ -16,9 +16,9 @@ export function endsOver(ball: Delivery): boolean {
   return (ball.isLegal && ball.ball === 6) || endsInnings(ball);
 }
 
-/** The next over to predict, or null when the match has finished. `ball` is the newest ball. */
+/** The next over to predict, or null when there is none left. `ball` is the newest ball. */
 export function nextOver(ball: Delivery): { innings: 1 | 2; over: number } | null {
-  if (!endsInnings(ball)) return { innings: ball.innings, over: ball.over + 1 };
+  if (!endsInnings(ball) && ball.over < 20) return { innings: ball.innings, over: ball.over + 1 };
   return ball.innings === 1 ? { innings: 2, over: 1 } : null;
 }
 
