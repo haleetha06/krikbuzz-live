@@ -2,7 +2,7 @@
 
 A phone-first live match centre for **simulated** cricket matches. Every match, team and player is invented.
 
-This is the skeleton: one server, one database and one page that talk to each other. The live ball feed comes next.
+So far: a demo match that never stops, with a new ball every 2.5 seconds sent to every connected fan. The scoreboard screens come next.
 
 ## Run it on your computer
 
@@ -25,7 +25,9 @@ While changing code, run `npm run dev:server` and `npm run dev:web` in two termi
 | `npm run migrate` | Creates or updates the database tables |
 | `npm run typecheck` | Checks the types in the server, tests and web app |
 | `npm run lint` | Looks for likely mistakes |
-| `npm run test:contract` | Calls the API over HTTP and checks each answer (needs the database) |
+| `npm run test:unit` | Checks the cricket rules, the simulator and the replay logic |
+| `npm run test:contract` | Calls the API and the live feed and checks each answer (needs the database) |
+| `npm run test:clients` | Connects 50 fans and fails if any ball is missed, repeated, out of order or over 1 second late |
 | `npm run build` | Builds the web app into `web/dist` |
 
 ## Folders
@@ -33,6 +35,9 @@ While changing code, run `npm run dev:server` and `npm run dev:web` in two termi
 | Folder | Holds |
 | --- | --- |
 | `server/src` | The API server. It also serves the built web app. |
+| `server/src/engine` | Cricket scoring rules, with no database or network |
+| `server/src/sim` | Makes up the matches and plays a ball every 2.5 seconds |
+| `server/src/realtime` | Sends balls to fans and replays the ones they missed |
 | `server/migrations` | Database changes as plain SQL, run once each in name order |
 | `web/src` | The React app |
 | `shared` | Types used by both the server and the web app |
@@ -43,4 +48,17 @@ While changing code, run `npm run dev:server` and `npm run dev:web` in two termi
 | Endpoint | Answer |
 | --- | --- |
 | `GET /api/health` | `{"status":"ok"}` |
-| `GET /api/matches` | `{"matches":[{"id":"demo", ...}]}` |
+| `GET /api/matches` | `{"matches":[...]}`, each with its newest ball and score |
+| `GET /api/matches/:id/balls?since=<seq>` | `{"balls":[...]}`, every ball after `seq` |
+| `WS /ws?matchId=<id>&since=<seq>` | Every ball after `seq`, then each new ball as it happens |
+
+`since=0` returns the newest 10,000 balls from the API, or the newest 1,000 over the WebSocket, and says `"truncated": true` when older ones were left out. Any other `since` returns every ball after it.
+
+## Speed test
+
+```sh
+npm run test:clients                                  # starts its own server
+LIVE_URL=https://example.com npm run test:clients     # tests a live link
+```
+
+In PowerShell, set the address first with `$env:LIVE_URL = 'https://example.com'`.
