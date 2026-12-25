@@ -1,0 +1,26 @@
+name: Security
+on:
+  pull_request:
+permissions:
+  contents: read
+  pull-requests: read
+jobs:
+  # Fails if the pull request adds a package with a known serious vulnerability.
+  dependency-review:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/dependency-review-action@v5
+        with:
+          fail-on-severity: high
+  # Fails if a password or API key is anywhere in the commits.
+  gitleaks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: gitleaks/gitleaks-action@v3
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITLEAKS_ENABLE_COMMENTS: "false"
