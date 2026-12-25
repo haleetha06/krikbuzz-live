@@ -30,9 +30,8 @@ const RUN_EVENTS: Record<number, Event> = {
 
 const CLAIMS_A_WICKET = /\b(out|wicket|dismissed|departs|gone|falls)\b/i;
 
-/** Things one ball cannot tell us: other numbers, history, and where or how it was hit. */
+/** Things we never tell the AI: other numbers, history, and where or how it was hit. */
 const NOT_IN_THE_DATA = [
-  /\d/,
   /\b(zero|five|seven|eight|nine|ten|eleven|twelve|dozen|hundred|fifty|century|double|triple)\b/i,
   /\b(\w+teen|twenty|thirty|forty|sixty|seventy|eighty|ninety)\b/i,
   /\b(first|second|third|last|final|another|again|consecutive|successive|record|hat-trick|maiden|duck)\b/i,
@@ -70,14 +69,47 @@ export function problemWith(line: string, ball: Delivery): string | null {
   }
   if (!ball.isWicket && CLAIMS_A_WICKET.test(line)) return 'claims a wicket';
 
-  const invented = NOT_IN_THE_DATA.map((words) => line.match(words)?.[0]).find(Boolean);
+  const invented = [/\d/, ...NOT_IN_THE_DATA].map((words) => line.match(words)?.[0]).find(Boolean);
   if (invented) return `"${invented}" is not in the data`;
 
   const people = [ball.batter, ball.bowler, ball.wicket?.fielder ?? ''].join(' ').split(' ');
-  const stranger = (line.match(/\p{Lu}[\p{L}-]*/gu) ?? []).find(
-    (word) => !people.includes(word) && !SENTENCE_STARTS.has(word.toLowerCase()),
-  );
+  const stranger = strangerIn(line, people);
   if (stranger) return `"${stranger}" is not on this ball`;
   if (!ball.batter.split(' ').some((name) => line.includes(name))) return 'does not name the batter';
   return null;
+}
+
+/** A word with a capital that is neither one of the names nor a usual start of a sentence. */
+function strangerIn(line: string, names: string[]): string | undefined {
+  return (line.match(/\p{Lu}[\p{L}-]*/gu) ?? []).find(
+    (word) => !names.includes(word) && !SENTENCE_STARTS.has(word.toLowerCase()),
+  );
+}
+
+/** Words that would turn a result around. */
+const REVERSES_THE_RESULT = /\b(lost|loses?|losing|beaten|beat|defeat\w*|fail\w*|not|never)\b/i;
+
+const numbersIn = (text: string) => text.match(/\d+(?:[./]\d+)*/g) ?? [];
+const namesIn = (text: string) => text.match(/\p{Lu}[\p{L}-]*/gu) ?? [];
+
+/**
+ * Checks an AI rewording of a sentence that our code wrote. It must have the same numbers in the
+ * same order, name the same people and teams, and claim nothing that the sentence does not say.
+ */
+export function rewordingProblem(line: string, fact: string): string | null {
+  if (line.length > fact.length * 2 || /[\r\n]/.test(line)) return 'too long';
+  if (numbersIn(line).join() !== numbersIn(fact).join()) return 'the numbers are different';
+
+  const stranger = strangerIn(line, namesIn(fact));
+  if (stranger) return `"${stranger}" is not in the facts`;
+  const missing = namesIn(fact).find(
+    (name) => !SENTENCE_STARTS.has(name.toLowerCase()) && !line.includes(name),
+  );
+  if (missing) return `does not name "${missing}"`;
+
+  const claims = [...Object.values(CLAIMS), ...NOT_IN_THE_DATA, CLAIMS_A_WICKET, REVERSES_THE_RESULT];
+  const invented = claims.map((words) => line.match(words)?.[0]).find(
+    (word) => word && !fact.toLowerCase().includes(word.toLowerCase()),
+  );
+  return invented ? `"${invented}" is not in the facts` : null;
 }

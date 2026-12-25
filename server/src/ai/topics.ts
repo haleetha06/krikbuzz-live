@@ -182,7 +182,7 @@ function chaseLine(balls: Delivery[]): string {
   return `${battingTeam} need ${count(needed, 'run')} from ${count(ballsLeft, 'ball')} to reach the target of ${target}. That is ${runRate(needed, ballsLeft)} an over.`;
 }
 
-function resultLine(balls: Delivery[]): string {
+export function resultLine(balls: Delivery[]): string {
   const chase = chaseOf(balls);
   if (!chase?.isOver) return `The match is not over yet. ${scoreLine(balls)}`;
   if (chase.needed <= 0) return `${chase.battingTeam} won by ${count(chase.wicketsLeft, 'wicket')}.`;

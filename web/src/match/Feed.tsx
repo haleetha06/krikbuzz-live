@@ -85,6 +85,15 @@ function OverCard({ over: { balls, runs }, wasMissed }: OverCardProps) {
           </li>
         ))}
       </ol>
+      {newest.inningsSummary && (
+        <div className="innings-summary">
+          <p><strong>Innings summary</strong></p>
+          <p>{newest.inningsSummary.text}</p>
+          <ul>
+            {newest.inningsSummary.highlights.map((highlight) => <li key={highlight}>{highlight}</li>)}
+          </ul>
+        </div>
+      )}
     </li>
   );
 }

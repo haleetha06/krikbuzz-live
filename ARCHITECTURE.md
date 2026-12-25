@@ -107,6 +107,8 @@ A rule in a prompt is only a request, so the code never relies on one.
 - The first lines were correct but flat, such as "plays a no run". Version 2 of the instructions (`ai/commentaryPrompt.ts`) gives natural words and an example for each result. The fact check did not change. Saved lines have a version, so older ones stay in use until a new one passes.
 - Lines are written in the background, ahead of the match, and saved. A ball reads its line from memory and never waits for the AI.
 
+**Innings summary: the AI only rewords our sentences.** Our code works out the result, the top scorer, the best bowler and the biggest over, and writes them as sentences (`ai/summary.ts`). The AI may make them livelier. The reworded sentence must have the same numbers in the same order and the same names, or our own sentences are used. It travels on the ball that ends the innings, so a fan who missed it gets it in the replay.
+
 **A fan's text is sent as data, apart from the instructions.** If someone writes "ignore your rules", the reply can still only be one of the listed topics, or a number for how likely abuse is.
 
 **Where AI is not used:** the score, the order of the balls, prediction points, the leaderboard, log-in, and every statistic a fan sees.
@@ -155,6 +157,7 @@ None of this is built. The free plan covers only one server that is always on.
 | `predictions` | One row per fan per over. The `leaderboard` view adds up the points. |
 | `chat_messages` | Messages that passed the checks |
 | `commentary` | AI lines that passed the checks |
+| `innings_summaries` | AI summaries that passed the checks |
 
 Every ball is kept. In a local test, 1.3 million rows, about 37 days of play, took 124 MB.
 

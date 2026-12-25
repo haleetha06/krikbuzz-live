@@ -95,6 +95,8 @@ The AI is Google's Gemini, on its free tier. Without a `GEMINI_API_KEY` the app 
 
 **Commentary.** The demo replays 8 simulated matches, so each ball needs only one line, ever. A background job sends Gemini 20 balls at a time, ahead of the match, with only the names and what happened. `ai/lineCheck.ts` then refuses a line that has another number, an unknown name, a different result, a shot or a place, and the ball keeps a line made by code. Good lines are kept in the database and in memory, so a ball never waits for the AI. Each ball carries its line as `commentary: {"text","source"}`, where `source` is `ai` or `template`. The instructions are in `ai/commentaryPrompt.ts`. Raising their version number has every line written again, and each ball keeps its older line until a new one passes the check.
 
+**Innings summary.** The ball that ends an innings also carries `inningsSummary: {"text","highlights","source"}`, with 3 highlights. Our code works out the facts and writes them as sentences (`ai/summary.ts`). The AI may only reword them, with the same numbers in the same order and the same names, or our own sentences are used.
+
 **Known limits.** The commentary check looks at words, not meaning. It would miss a line that swaps the batter and the bowler. For the first minutes after the key is added, some balls still have a template line.
 
 ## The screens

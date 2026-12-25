@@ -28,14 +28,23 @@ const newFan = async () =>
 let wakeAi: () => void;
 const aiIsAwake = new Promise<void>((resolve) => (wakeAi = resolve));
 
+/** Rewords every innings truthfully, except the first one, which gets an extra number. */
+function rewordAll(innings: { id: number; sentences: string[] }[]) {
+  return innings.map(({ id, sentences }) => ({
+    id,
+    sentences: sentences.map((sentence) => (id === 0 ? `${sentence} That is 99!` : `And ${sentence}`)),
+  }));
+}
+
 /** Writes a true line for each ball, except every third one, which has an invented number. */
 let timesAsked = 0;
 async function writeLines({ input }: { input: string }) {
   timesAsked += 1;
   await aiIsAwake;
-  const facts = JSON.parse(input) as ReturnType<typeof factsFor>[];
+  const facts = JSON.parse(input);
+  if (facts[0].sentences) return { innings: rewordAll(facts) };
   return {
-    lines: facts.map(({ id, batter, say }) => ({
+    lines: (facts as ReturnType<typeof factsFor>[]).map(({ id, batter, say }) => ({
       id,
       line:
         id % 3 === 2
@@ -47,6 +56,7 @@ async function writeLines({ input }: { input: string }) {
 
 beforeAll(async () => {
   await pool.query('DELETE FROM commentary');
+  await pool.query('DELETE FROM innings_summaries');
   gemini.write = writeLines as unknown as Gemini['write'];
   gemini.choose = vi.fn().mockRejectedValue(new GeminiError('no quota'));
   vi.spyOn(console, 'log').mockImplementation(() => undefined);
@@ -58,6 +68,7 @@ beforeAll(async () => {
 afterAll(async () => {
   await server.stop();
   await pool.query('DELETE FROM commentary');
+  await pool.query('DELETE FROM innings_summaries');
   await pool.end();
 });
 
@@ -87,6 +98,19 @@ describe('commentary', () => {
     }, { timeout: 10_000 });
     const { rows } = await pool.query(`SELECT 1 FROM commentary WHERE line LIKE '%99%'`);
     expect(rows).toEqual([]);
+  });
+
+  it('ends every innings with a summary, by AI when it is true and by code when it is not', async () => {
+    const saved = await pool.query('SELECT text FROM innings_summaries');
+    expect(saved.rows).toHaveLength(15);
+    expect(saved.rows.some(({ text }) => text.includes('99!'))).toBe(false);
+
+    const { balls } = (await (await fetch(url('/matches/demo/balls?since=0'))).json()) as BallsResponse;
+    balls.slice(0, -1).forEach((ball, index) => {
+      const next = balls[index + 1];
+      const endsInnings = next.innings !== ball.innings || next.run !== ball.run;
+      expect(ball.inningsSummary?.highlights.length).toBe(endsInnings ? 3 : undefined);
+    });
   });
 
   it('is kept after a restart, and works with no AI at all', async () => {

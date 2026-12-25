@@ -1,4 +1,5 @@
-// Asks the AI for commentary in the background, ahead of the match. Nothing waits for it.
+// Asks the AI for summaries and commentary in the background, ahead of the match.
+// Nothing waits for it.
 import { setTimeout as wait } from 'node:timers/promises';
 import type pg from 'pg';
 import { z } from 'zod';
@@ -7,6 +8,8 @@ import type { Position } from '../sim/schedule.ts';
 import type { BallId, CommentaryBook } from './commentary.ts';
 import { COMMENTARY_VERSION, factsFor, INSTRUCTIONS } from './commentaryPrompt.ts';
 import { WRITING_MODEL, type Gemini } from './gemini.ts';
+import type { SummaryBook } from './summary.ts';
+import { writeSummaries } from './summaryWriter.ts';
 
 /**
  * 20 balls take 50 seconds to play, so one request every 6 seconds stays ahead of the match.
@@ -33,40 +36,53 @@ interface WriterOptions {
   pool: pg.Pool;
   gemini: Gemini;
   book: CommentaryBook;
+  summaries: SummaryBook;
   /** Where the live match is now. */
   position: () => Promise<Position>;
   pauseMs?: number;
 }
 
-/** Writes lines until every ball has a new one. The returned function stops it. */
-export function startCommentaryWriter(options: WriterOptions): () => void {
+/** Writes the summaries first, then lines until every ball has a new one. The returned function stops it. */
+export function startWriter(options: WriterOptions): () => void {
   const stopping = new AbortController();
   void run(options, stopping.signal);
   return () => stopping.abort();
 }
 
 async function run(options: WriterOptions, stopping: AbortSignal): Promise<void> {
-  const { pool, gemini, book, position, pauseMs = PAUSE_MS } = options;
+  const { pool, gemini, book, summaries, position, pauseMs = PAUSE_MS } = options;
   console.log(`Commentary started: ${book.progress()}`);
   while (!stopping.aborted) {
     let pause = pauseMs;
     try {
-      const balls = book.nextToWrite(await position(), BALLS_PER_REQUEST);
-      if (balls.length === 0) return console.log(`Commentary finished: ${book.progress()}`);
-      const lines = await askForLines(gemini, balls);
-      if (stopping.aborted) return;
-      for (const [index, ball] of balls.entries()) {
-        const line = lines.get(index) ?? '';
-        const problem = book.offer(ball, line);
-        if (problem) console.log(`Commentary refused, ${problem}: ${line}`);
-        else await save(pool, ball, line);
+      if (summaries.toWrite().length > 0) {
+        await writeSummaries({ pool, gemini, summaries, stopping });
+      } else {
+        const balls = book.nextToWrite(await position(), BALLS_PER_REQUEST);
+        if (balls.length === 0) return console.log(`Commentary finished: ${book.progress()}`);
+        await writeLines(options, balls, stopping);
       }
     } catch (error) {
       if (stopping.aborted) return;
-      console.error(`Commentary paused, ${(error as Error).message}: ${book.progress()}`);
+      console.error(`AI writing paused, ${(error as Error).message}: ${book.progress()}`);
       pause = Math.max(pauseMs, RETRY_MS);
     }
     await wait(pause, undefined, { signal: stopping }).catch(() => undefined);
+  }
+}
+
+async function writeLines(
+  { pool, gemini, book }: WriterOptions,
+  balls: (BallId & { ball: Delivery })[],
+  stopping: AbortSignal,
+): Promise<void> {
+  const lines = await askForLines(gemini, balls);
+  if (stopping.aborted) return;
+  for (const [index, ball] of balls.entries()) {
+    const line = lines.get(index) ?? '';
+    const problem = book.offer(ball, line);
+    if (problem) console.log(`Commentary refused, ${problem}: ${line}`);
+    else await save(pool, ball, line);
   }
 }
 

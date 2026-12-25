@@ -44,6 +44,14 @@ export interface Commentary {
   source: 'ai' | 'template';
 }
 
+/** What happened in a whole innings. */
+export interface InningsSummary {
+  text: string;
+  /** Always 3. */
+  highlights: string[];
+  source: 'ai' | 'template';
+}
+
 export interface BallMessage extends Delivery {
   type: 'ball';
   /** Goes up by 1 for every ball of a match id and never resets. */
@@ -55,6 +63,8 @@ export interface BallMessage extends Delivery {
   ts: string;
   /** Always there. The lines are written ahead of time, so a ball never waits for the AI. */
   commentary: Commentary;
+  /** Only on the ball that ends an innings. */
+  inningsSummary?: InningsSummary;
 }
 
 /** Sent once when a fan connects, before any ball. */
