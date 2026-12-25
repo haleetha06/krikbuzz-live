@@ -1,0 +1,100 @@
+// Reads and writes the balls that have been played.
+import type pg from 'pg';
+import type { BallMessage } from '../../../shared/messages.ts';
+import { nextPosition, scriptForRun } from '../sim/schedule.ts';
+import type { Scripts } from './scripts.ts';
+
+interface BallRow {
+  seq: string;
+  run: number;
+  script_id: number;
+  ball_no: number;
+  created_at: Date;
+}
+
+export class BallStore {
+  private readonly pool: pg.Pool;
+  private readonly scripts: Scripts;
+  private readonly scriptIds: number[];
+
+  constructor(pool: pg.Pool, scripts: Scripts) {
+    this.pool = pool;
+    this.scripts = scripts;
+    this.scriptIds = [...scripts.keys()];
+  }
+
+  async lastSeq(matchId: string): Promise<number> {
+    const { rows } = await this.pool.query<{ last_seq: string }>(
+      'SELECT last_seq FROM matches WHERE id = $1',
+      [matchId],
+    );
+    return Number(rows[0].last_seq);
+  }
+
+  /** Up to `limit` balls after `since`, oldest first. */
+  async after(matchId: string, since: number, limit: number): Promise<BallMessage[]> {
+    const { rows } = await this.pool.query<BallRow>(
+      `SELECT seq, run, script_id, ball_no, created_at FROM balls
+       WHERE match_id = $1 AND seq > $2 ORDER BY seq LIMIT $3`,
+      [matchId, since, limit],
+    );
+    return rows.map((row) => this.toMessage(matchId, row));
+  }
+
+  /** Plays the next ball: moves the match on and saves the ball, both or neither. */
+  async playNext(matchId: string): Promise<BallMessage> {
+    const client = await this.pool.connect();
+    try {
+      await client.query('BEGIN');
+      // FOR UPDATE makes anything else that changes this match wait its turn.
+      const { rows } = await client.query<{ last_seq: string; run: number; ball_no: number }>(
+        'SELECT last_seq, run, ball_no FROM matches WHERE id = $1 FOR UPDATE',
+        [matchId],
+      );
+      const match = rows[0];
+      const next = nextPosition(
+        { run: match.run, ballNo: match.ball_no },
+        match.run === 0 ? 0 : this.script(scriptForRun(match.run, this.scriptIds)).length,
+      );
+      const row: BallRow = {
+        seq: String(Number(match.last_seq) + 1),
+        run: next.run,
+        script_id: scriptForRun(next.run, this.scriptIds),
+        ball_no: next.ballNo,
+        created_at: new Date(),
+      };
+      await client.query('UPDATE matches SET last_seq = $2, run = $3, ball_no = $4 WHERE id = $1', [
+        matchId, row.seq, row.run, row.ball_no,
+      ]);
+      await client.query(
+        `INSERT INTO balls (match_id, seq, run, script_id, ball_no, created_at)
+         VALUES ($1, $2, $3, $4, $5, $6)`,
+        [matchId, row.seq, row.run, row.script_id, row.ball_no, row.created_at],
+      );
+      await client.query('COMMIT');
+      client.release();
+      return this.toMessage(matchId, row);
+    } catch (error) {
+      // Closing the connection makes Postgres undo everything since BEGIN.
+      client.release(true);
+      throw error;
+    }
+  }
+
+  private script(id: number) {
+    const script = this.scripts.get(id);
+    if (!script) throw new Error(`There is no script ${id}`);
+    return script;
+  }
+
+  private toMessage(matchId: string, row: BallRow): BallMessage {
+    return {
+      type: 'ball',
+      seq: Number(row.seq),
+      matchId,
+      run: row.run,
+      ...this.script(row.script_id)[row.ball_no - 1],
+      ts: row.created_at.toISOString(),
+    };
+  }
+}
