@@ -2,7 +2,7 @@
 
 A phone-first live match centre for **simulated** cricket matches. Every match, team and player is invented.
 
-So far: a demo match that never stops, with a new ball every 2.5 seconds sent to every connected fan. The scoreboard screens come next.
+So far: a demo match that never stops, with a new ball every 2.5 seconds sent to every connected fan, and accounts with fan and admin roles. The scoreboard screens come next.
 
 ## Run it on your computer
 
@@ -10,7 +10,7 @@ You need Node 24 and a Postgres database.
 
 ```sh
 npm ci
-cp .env.example .env     # then set DATABASE_URL in .env
+cp .env.example .env     # then set DATABASE_URL and JWT_SECRET in .env
 npm run migrate
 npm run build
 npm start                # http://localhost:3000
@@ -35,6 +35,7 @@ While changing code, run `npm run dev:server` and `npm run dev:web` in two termi
 | Folder | Holds |
 | --- | --- |
 | `server/src` | The API server. It also serves the built web app. |
+| `server/src/auth` | Passwords, login tokens and role checks |
 | `server/src/engine` | Cricket scoring rules, with no database or network |
 | `server/src/sim` | Makes up the matches and plays a ball every 2.5 seconds |
 | `server/src/realtime` | Sends balls to fans and replays the ones they missed |
@@ -48,9 +49,14 @@ While changing code, run `npm run dev:server` and `npm run dev:web` in two termi
 | Endpoint | Answer |
 | --- | --- |
 | `GET /api/health` | `{"status":"ok"}` |
+| `POST /api/auth/signup` `{email,password,name}` | 201 `{"token","user"}`. 400 if something is missing, 409 if the email is taken. |
+| `POST /api/auth/login` `{email,password}` | `{"token","user"}`. 401 if wrong, 429 after 10 wrong passwords in 15 minutes. |
 | `GET /api/matches` | `{"matches":[...]}`, each with its newest ball and score |
 | `GET /api/matches/:id/balls?since=<seq>` | `{"balls":[...]}`, every ball after `seq` |
 | `WS /ws?matchId=<id>&since=<seq>` | Every ball after `seq`, then each new ball as it happens |
+| `POST /api/matches/:id/simulate` `{balls}` | Admin only. Plays 1 to 36 balls at once. 401 without a token, 403 for a fan. |
+
+Send the token as `Authorization: Bearer <token>`. Everyone who signs up is a fan. The only admin is the account in the server's `ADMIN_EMAIL` and `ADMIN_PASSWORD` settings.
 
 **Known limit:** a new fan who connects to the WebSocket with `since=0` gets the newest 1,000 balls (about 40 minutes), because sending the whole history to everyone who opens the app would be slow. A `history` message sent first says `"truncated": true` when this happens. Any other `since` gets every ball after it, and the API returns the full history for `since=0`.
 
@@ -65,11 +71,12 @@ In PowerShell, set the address first with `$env:LIVE_URL = 'https://example.com'
 
 ## Put it online
 
-`render.yaml` describes the free Render service. Render asks for two values, which are kept there and never in this repo:
+`render.yaml` describes the free Render service. Render asks for these values, which are kept there and never in this repo. It makes up `JWT_SECRET` by itself.
 
-| Value | Where to get it on Supabase |
+| Value | What to enter |
 | --- | --- |
-| `DATABASE_URL` | **Connect > Session pooler**. It ends in port `5432`. |
-| `DATABASE_CA_CERT` | **Database Settings > SSL Configuration**. Download the certificate, open it in a text editor, and copy everything, including the `BEGIN` and `END` lines. |
+| `DATABASE_URL` | On Supabase, **Connect > Session pooler**. It ends in port `5432`. |
+| `DATABASE_CA_CERT` | On Supabase, **Database Settings > SSL Configuration**. Download the certificate, open it in a text editor, and copy everything, including the `BEGIN` and `END` lines. |
+| `ADMIN_EMAIL`, `ADMIN_PASSWORD` | Your choice. Use a long password that you use nowhere else. |
 
 The server refuses to start with a database on another machine unless it has the certificate. It makes the connection encrypted and proves the database is the real one.
