@@ -20,10 +20,7 @@ export interface MatchesResponse {
 }
 
 export interface BallsResponse {
-  /** The oldest seq included, or null when there are no balls. */
-  firstSeq: number | null;
-  /** True when since=0 asked for more history than one reply can carry. */
-  truncated: boolean;
+  /** Every ball after the seq that was asked for, oldest first. */
   balls: BallMessage[];
 }
 

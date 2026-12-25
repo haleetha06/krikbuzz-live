@@ -52,7 +52,7 @@ While changing code, run `npm run dev:server` and `npm run dev:web` in two termi
 | `GET /api/matches/:id/balls?since=<seq>` | `{"balls":[...]}`, every ball after `seq` |
 | `WS /ws?matchId=<id>&since=<seq>` | Every ball after `seq`, then each new ball as it happens |
 
-`since=0` returns the newest 10,000 balls from the API, or the newest 1,000 over the WebSocket, and says `"truncated": true` when older ones were left out. Any other `since` returns every ball after it.
+**Known limit:** a new fan who connects to the WebSocket with `since=0` gets the newest 1,000 balls (about 40 minutes), because sending the whole history to everyone who opens the app would be slow. A `history` message sent first says `"truncated": true` when this happens. Any other `since` gets every ball after it, and the API returns the full history for `since=0`.
 
 ## Speed test
 
