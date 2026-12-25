@@ -1,15 +1,24 @@
 import path from 'node:path';
+import compression from 'compression';
 import express, { type NextFunction, type Request, type Response } from 'express';
-import type pg from 'pg';
 import type { ErrorResponse } from '../../shared/api.ts';
+import type { BallStore } from './db/balls.ts';
+import type { MatchHub } from './realtime/hub.ts';
 import { matchRoutes } from './routes/matches.ts';
 
 const WEB_DIR = path.resolve(import.meta.dirname, '../../web/dist');
 
-/** Builds the web server. It does not start listening, so tests can use it too. */
-export function createApp(pool: pg.Pool): express.Express {
+interface AppOptions {
+  store: BallStore;
+  hubs: Map<string, MatchHub>;
+}
+
+/** Builds the API and serves the web page. */
+export function createApp(options: AppOptions): express.Express {
   const app = express();
   app.disable('x-powered-by');
+  // Makes a long list of balls about 20 times smaller on the network.
+  app.use(compression());
 
   // Says only that the server is up. It must not depend on the database,
   // or a short database problem would make the host restart a healthy server.
@@ -17,7 +26,7 @@ export function createApp(pool: pg.Pool): express.Express {
     res.json({ status: 'ok' });
   });
 
-  app.use('/api/matches', matchRoutes(pool));
+  app.use('/api/matches', matchRoutes(options));
 
   app.use('/api', (_req, res: Response<ErrorResponse>) => {
     res.status(404).json({ error: 'Not found' });
