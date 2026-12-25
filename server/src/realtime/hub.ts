@@ -1,0 +1,91 @@
+// Sends every ball of one match to every connected fan.
+import type { WebSocket } from 'ws';
+import type { BallMessage, HistoryMessage } from '../../../shared/messages.ts';
+import type { BallStore } from '../db/balls.ts';
+import { RecentBalls } from './recentBalls.ts';
+
+const RECENT_BALLS = 1_000;
+const REPLAY_BATCH = 1_000;
+/** A fan this far behind is cut off. They reconnect and catch up from their last seq. */
+const MAX_WAITING_BYTES = 2_000_000;
+
+export class MatchHub {
+  readonly matchId: string;
+  readonly recent = new RecentBalls(RECENT_BALLS);
+  private readonly store: BallStore;
+  /** Each live fan, with the last seq they already had when they joined. */
+  private readonly live = new Map<WebSocket, number>();
+
+  constructor(matchId: string, store: BallStore) {
+    this.matchId = matchId;
+    this.store = store;
+  }
+
+  /** Reads balls saved while this copy was not running the match, and sends them on. */
+  async catchUpWithDatabase(): Promise<void> {
+    const lastSeq = await this.store.lastSeq(this.matchId);
+    // A copy that has just started only needs the balls that fit in memory.
+    const from = this.recent.newest ? this.recent.lastSeq : Math.max(0, lastSeq - RECENT_BALLS);
+    for (let since = from; since < lastSeq; since = this.recent.lastSeq) {
+      const balls = await this.store.after(this.matchId, since, REPLAY_BATCH);
+      balls.forEach((ball) => this.publish(ball));
+    }
+  }
+
+  publish(ball: BallMessage): void {
+    const text = this.recent.add(ball);
+    for (const [socket, alreadyHas] of this.live) {
+      // During a deploy a fan can arrive from the old copy knowing a ball we are only now
+      // reading from the database. Sending it again would be a repeat.
+      if (ball.seq <= alreadyHas) continue;
+      if (socket.bufferedAmount > MAX_WAITING_BYTES) socket.terminate();
+      else socket.send(text);
+    }
+  }
+
+  /** Sends a fan every ball after `since`, in order, and then keeps them live. */
+  async connect(socket: WebSocket, since: number): Promise<void> {
+    // A new fan (since=0) gets recent balls, not the whole history of the demo.
+    const oldestForNewFan = this.recent.lastSeq - RECENT_BALLS;
+    let sentUpTo = since === 0 ? Math.max(0, oldestForNewFan) : since;
+
+    const history: HistoryMessage = {
+      type: 'history',
+      matchId: this.matchId,
+      lastSeq: this.recent.lastSeq,
+      firstSeq: sentUpTo < this.recent.lastSeq ? sentUpTo + 1 : null,
+      truncated: sentUpTo > since,
+    };
+    socket.send(JSON.stringify(history));
+
+    while (socket.readyState === socket.OPEN) {
+      const missed = this.recent.after(sentUpTo);
+      if (missed) {
+        // Nothing below waits, so no new ball can arrive between the last missed ball
+        // and joining the live list. That is why no ball is lost, repeated or out of order.
+        missed.forEach((text) => socket.send(text));
+        this.live.set(socket, sentUpTo);
+        socket.once('close', () => this.live.delete(socket));
+        return;
+      }
+
+      // Too old for memory: read from the database, a batch at a time.
+      const batch = await this.store.after(this.matchId, sentUpTo, REPLAY_BATCH);
+      await sendAll(socket, batch);
+      sentUpTo = batch[batch.length - 1].seq;
+    }
+  }
+}
+
+/** Resolves when the network has taken the whole batch, so a slow fan cannot fill our memory. */
+function sendAll(socket: WebSocket, balls: BallMessage[]): Promise<void> {
+  return new Promise((resolve, reject) => {
+    balls.forEach((ball, index) => {
+      const isLast = index === balls.length - 1;
+      socket.send(JSON.stringify(ball), (error) => {
+        if (error) reject(error);
+        else if (isLast) resolve();
+      });
+    });
+  });
+}

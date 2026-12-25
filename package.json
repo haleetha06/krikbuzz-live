@@ -12,25 +12,30 @@
     "typecheck": "tsc && tsc -p web",
     "lint": "eslint .",
     "test:unit": "vitest run tests/unit",
-    "test:contract": "vitest run tests/contract",
+    "test:contract": "vitest run tests/contract --no-file-parallelism",
     "dev:server": "node --env-file-if-exists=.env --watch server/src/index.ts",
     "dev:web": "vite web",
     "build": "vite build web",
-    "migrate": "node --env-file-if-exists=.env server/src/db/migrate.ts"
+    "migrate": "node --env-file-if-exists=.env server/src/db/migrate.ts",
+    "test:clients": "node --env-file-if-exists=.env tests/load/clients.ts"
   },
   "dependencies": {
+    "compression": "^1.8.2",
     "express": "^5.3.0",
     "pg": "^8.23.1",
     "react": "^19.3.1",
-    "react-dom": "^19.3.1"
+    "react-dom": "^19.3.1",
+    "ws": "^8.23.4"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
+    "@types/compression": "^1.8.1",
     "@types/express": "^5.0.6",
     "@types/node": "^24.19.5",
     "@types/pg": "^8.23.1",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
+    "@types/ws": "^8.18.2",
     "@vitejs/plugin-react": "^6.4.0",
     "eslint": "^10.17.0",
     "typescript": "~6.0",
