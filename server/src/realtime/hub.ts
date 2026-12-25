@@ -71,6 +71,7 @@ export class MatchHub {
 
       // Too old for memory: read from the database, a batch at a time.
       const batch = await this.store.after(this.matchId, sentUpTo, REPLAY_BATCH);
+      if (batch.length === 0) throw new Error(`Balls after ${sentUpTo} are missing`);
       await sendAll(socket, batch);
       sentUpTo = batch[batch.length - 1].seq;
     }

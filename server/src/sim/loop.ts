@@ -4,7 +4,9 @@ import type pg from 'pg';
 import type { BallStore } from '../db/balls.ts';
 import type { MatchHub } from '../realtime/hub.ts';
 
-const RETRY_MS = 1_000;
+/** How often to ask for the lock. Short, so a deploy leaves no long gap between balls. */
+const LOCK_RETRY_MS = 200;
+const ERROR_RETRY_MS = 1_000;
 
 interface LoopOptions {
   pool: pg.Pool;
@@ -27,10 +29,12 @@ async function run(options: LoopOptions, stopping: AbortSignal): Promise<void> {
   while (!stopping.aborted) {
     try {
       await playWhileLocked(options, stopping);
+      await pause(LOCK_RETRY_MS, stopping);
     } catch (error) {
-      if (!stopping.aborted) console.error('Match loop stopped, trying again:', error);
+      if (stopping.aborted) return;
+      console.error('Match loop stopped, trying again:', error);
+      await pause(ERROR_RETRY_MS, stopping);
     }
-    await pause(RETRY_MS, stopping);
   }
 }
 
@@ -57,7 +61,7 @@ async function playWhileLocked(options: LoopOptions, stopping: AbortSignal): Pro
 
     let nextBallAt = Date.now();
     while (!stopping.aborted && !lockLost) {
-      hub.publish(await store.playNext(hub.matchId));
+      hub.publish(await store.playNext(hub.matchId, lock));
       // Counting from the planned time, not from now, stops small delays adding up.
       const now = Date.now();
       nextBallAt = Math.max(nextBallAt + ballIntervalMs, now);

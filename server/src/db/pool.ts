@@ -32,6 +32,8 @@ export function createPool(): pg.Pool {
     ...readDatabaseConfig(process.env),
     max: 5,
     connectionTimeoutMillis: 5_000,
+    // Give up on a connection that has gone silent, so the match can carry on with a new one.
+    query_timeout: 10_000,
   });
 
   // Without this, a dropped idle connection would crash the whole server.
