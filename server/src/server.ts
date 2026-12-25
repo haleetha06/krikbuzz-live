@@ -4,8 +4,10 @@ import type { AddressInfo } from 'node:net';
 import { setTimeout as wait } from 'node:timers/promises';
 import type pg from 'pg';
 import { createApp } from './app.ts';
+import { Tokens } from './auth/tokens.ts';
 import { BallStore } from './db/balls.ts';
 import { loadScripts } from './db/scripts.ts';
+import { UserStore } from './db/users.ts';
 import { MatchHub } from './realtime/hub.ts';
 import { attachSocketServer } from './realtime/socketServer.ts';
 import { startMatchLoop } from './sim/loop.ts';
@@ -19,9 +21,12 @@ export async function startServer(options: {
   pool: pg.Pool;
   port: number;
   ballIntervalMs: number;
+  jwtSecret: string;
 }): Promise<RunningServer> {
-  const { pool, port, ballIntervalMs } = options;
+  const { pool, port, ballIntervalMs, jwtSecret } = options;
   const store = new BallStore(pool, await loadScripts(pool));
+
+  const users = new UserStore(pool);
 
   const { rows } = await pool.query<{ id: string; name: string }>(
     'SELECT id, name FROM matches ORDER BY created_at, id',
@@ -29,10 +34,12 @@ export async function startServer(options: {
   const hubs = new Map(rows.map((match) => [match.id, new MatchHub(match, store)]));
   for (const hub of hubs.values()) await hub.catchUpWithDatabase();
 
-  const server = createServer(createApp({ store, hubs }));
+  const server = createServer(
+    createApp({ pool, store, hubs, users, tokens: new Tokens(jwtSecret) }),
+  );
   const sockets = attachSocketServer(server, hubs);
   const stopLoops = [...hubs.values()].map((hub) =>
-    startMatchLoop({ pool, store, hub, ballIntervalMs }),
+    startMatchLoop({ pool, hub, ballIntervalMs }),
   );
 
   // With a new database, wait for the first ball, so nobody ever sees an empty match list.

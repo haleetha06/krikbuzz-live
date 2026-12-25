@@ -1,7 +1,6 @@
 // Plays one ball every few seconds, forever.
 import { setTimeout as wait } from 'node:timers/promises';
 import type pg from 'pg';
-import type { BallStore } from '../db/balls.ts';
 import type { MatchHub } from '../realtime/hub.ts';
 
 /** How often to ask for the lock. Short, so a deploy leaves no long gap between balls. */
@@ -10,7 +9,6 @@ const ERROR_RETRY_MS = 1_000;
 
 interface LoopOptions {
   pool: pg.Pool;
-  store: BallStore;
   hub: MatchHub;
   ballIntervalMs: number;
 }
@@ -43,7 +41,7 @@ async function run(options: LoopOptions, stopping: AbortSignal): Promise<void> {
  * database lock plays balls. Postgres frees the lock if that copy crashes.
  */
 async function playWhileLocked(options: LoopOptions, stopping: AbortSignal): Promise<void> {
-  const { pool, store, hub, ballIntervalMs } = options;
+  const { pool, hub, ballIntervalMs } = options;
   const lock = await pool.connect();
   let lockLost = false;
   lock.on('error', () => {
@@ -61,7 +59,7 @@ async function playWhileLocked(options: LoopOptions, stopping: AbortSignal): Pro
 
     let nextBallAt = Date.now();
     while (!stopping.aborted && !lockLost) {
-      hub.publish(await store.playNext(hub.matchId, lock));
+      await hub.playNext(lock);
       // Counting from the planned time, not from now, stops small delays adding up.
       const now = Date.now();
       nextBallAt = Math.max(nextBallAt + ballIntervalMs, now);

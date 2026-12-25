@@ -1,4 +1,5 @@
 // Sends every ball of one match to every connected fan.
+import type pg from 'pg';
 import type { WebSocket } from 'ws';
 import type { BallMessage, HistoryMessage } from '../../../shared/messages.ts';
 import type { BallStore } from '../db/balls.ts';
@@ -17,14 +18,42 @@ export class MatchHub {
   /** Each live fan, with the last seq they already had when they joined. */
   private readonly live = new Map<WebSocket, number>();
 
+  /** Finishes when all the work asked for so far is done. See inTurn. */
+  private lastJob: Promise<unknown> = Promise.resolve();
+
   constructor(match: { id: string; name: string }, store: BallStore) {
     this.matchId = match.id;
     this.name = match.name;
     this.store = store;
   }
 
+  /** Saves the next ball, then sends it to every fan. */
+  playNext(connection: pg.PoolClient): Promise<BallMessage> {
+    return this.inTurn(async () => {
+      const ball = await this.store.playNext(this.matchId, connection);
+      // During a deploy the other copy may have played balls that we have not read yet.
+      if (this.recent.newest && ball.seq > this.recent.lastSeq + 1) await this.readNewBalls();
+      else this.publish(ball);
+      return ball;
+    });
+  }
+
   /** Reads balls saved while this copy was not running the match, and sends them on. */
-  async catchUpWithDatabase(): Promise<void> {
+  catchUpWithDatabase(): Promise<void> {
+    return this.inTurn(() => this.readNewBalls());
+  }
+
+  /**
+   * Runs one job at a time. The match loop and an admin can both ask for a ball at the same
+   * moment, and the second ball must not be sent before the first.
+   */
+  private inTurn<T>(job: () => Promise<T>): Promise<T> {
+    const result = this.lastJob.then(job);
+    this.lastJob = result.catch(() => undefined); // One failed job must not block the next.
+    return result;
+  }
+
+  private async readNewBalls(): Promise<void> {
     const lastSeq = await this.store.lastSeq(this.matchId);
     // A copy that has just started only needs the balls that fit in memory.
     const from = this.recent.newest ? this.recent.lastSeq : Math.max(0, lastSeq - RECENT_BALLS);
