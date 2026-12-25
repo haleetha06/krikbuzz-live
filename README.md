@@ -2,7 +2,7 @@
 
 A phone-first live match centre for **simulated** cricket matches. Every match, team and player is invented.
 
-So far: a demo match that never stops, with a new ball every 2.5 seconds sent to every connected fan, accounts with fan and admin roles, predictions with a live leaderboard, moderated fan chat, a line of commentary for every ball, and "Ask the match". The scoreboard screens come next.
+A demo match never stops: a new ball every 2.5 seconds reaches every connected fan, with a line of commentary. Fans can predict the next over, climb a live leaderboard, talk in a moderated chat and "Ask the match".
 
 ## Run it on your computer
 
@@ -28,6 +28,7 @@ While changing code, run `npm run dev:server` and `npm run dev:web` in two termi
 | `npm run test:unit` | Checks the cricket and prediction rules, the simulator and the replay logic |
 | `npm run test:contract` | Calls the API and the live feed and checks each answer (needs the database) |
 | `npm run test:clients` | Connects 50 fans and fails if any ball is missed, repeated, out of order or over 1 second late |
+| `npm run test:screens` | Opens the built app in a browser at phone size: layout, lost network, keyboard, accessibility (needs the database, `npm run build`, and once `npx playwright install chromium`) |
 | `npm run build` | Builds the web app into `web/dist` |
 
 ## Folders
@@ -42,7 +43,9 @@ While changing code, run `npm run dev:server` and `npm run dev:web` in two termi
 | `server/src/sim` | Makes up the matches and plays a ball every 2.5 seconds |
 | `server/src/realtime` | Sends balls to fans and replays the ones they missed |
 | `server/migrations` | Database changes as plain SQL, run once each in name order |
-| `web/src` | The React app |
+| `web/src/match` | The scoreboard, the ball feed, and the connection that keeps them live |
+| `web/src/tabs` | Predict, Leaders, Chat and Ask |
+| `web/src/account` | Sign-up, log-in and who is logged in |
 | `shared` | Types used by both the server and the web app |
 | `tests` | Automated tests |
 
@@ -90,6 +93,15 @@ The AI is Google's Gemini, on its free tier. Without a `GEMINI_API_KEY` the app 
 **Commentary.** The demo replays 8 simulated matches, so each ball needs only one line, ever. A background job sends Gemini 10 balls at a time, ahead of the match, with only the names and what happened. `ai/lineCheck.ts` then refuses a line that has another number, an unknown name, a different result, a shot or a place, and the ball keeps a line made by code. Good lines are kept in the database and in memory, so a ball never waits for the AI. Each ball carries its line as `commentary: {"text","source"}`, where `source` is `ai` or `template`.
 
 **Known limits.** The commentary check looks at words, not meaning. It would miss a line that swaps the batter and the bowler. For the first minutes after the key is added, some balls still have a template line.
+
+## The screens
+
+- **The look** is a hand-painted scoreboard at a cricket ground. Marigold means a boundary and red means a wicket.
+- **The score loads first**, then the last 300 balls, then the live connection. Predict, Leaders, Chat and Ask load when they are opened.
+- **Losing the network:** the last score stays, with "Reconnecting…" beside it. The app reconnects with the last `seq` it has. The server sends every missed ball, and the app shows them all at once with a summary, such as "You missed 7 balls: 12 runs, 1 wicket". Eight seconds without a message also counts as lost, because a phone is not told when its signal goes. After more than an hour in the background, the app opens the current match fresh instead.
+- **Screen readers** hear boundaries, wickets and the end of each over. Reading out every ball would never let them finish.
+
+Libraries used on the screens: [Radix Tabs](https://www.radix-ui.com/primitives) (tabs that work with a keyboard) and [Sonner](https://github.com/emilkowalski/sonner) (short messages), both MIT, and the [Khand](https://fontsource.org/fonts/khand) typeface by Indian Type Foundry, under the Open Font License.
 
 ## Speed test
 
