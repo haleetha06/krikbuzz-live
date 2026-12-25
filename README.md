@@ -36,6 +36,7 @@ While changing code, run `npm run dev:server` and `npm run dev:web` in two termi
 | --- | --- |
 | `server/src` | The API server. It also serves the built web app. |
 | `server/src/auth` | Passwords, login tokens and role checks |
+| `server/src/chat` | The chat limit and moderation: a word list first, then Gemini if there is a key |
 | `server/src/engine` | Cricket scoring rules, with no database or network |
 | `server/src/sim` | Makes up the matches and plays a ball every 2.5 seconds |
 | `server/src/realtime` | Sends balls to fans and replays the ones they missed |
@@ -54,9 +55,13 @@ While changing code, run `npm run dev:server` and `npm run dev:web` in two termi
 | `GET /api/matches` | `{"matches":[...]}`, each with its newest ball and score |
 | `GET /api/matches/:id/balls?since=<seq>` | `{"balls":[...]}`, every ball after `seq` |
 | `WS /ws?matchId=<id>&since=<seq>` | Every ball after `seq`, then each new ball as it happens |
+| `GET /api/matches/:id/chat` | `{"messages":[...]}`, the newest 50, oldest first. No login needed. |
+| `POST /api/matches/:id/chat` `{text}` | 201 `{"message"}`. 400 if empty or over 300 characters, 401 without a token, 422 if abusive, 429 after 5 messages in 10 seconds. |
 | `POST /api/matches/:id/simulate` `{balls}` | Admin only. Plays 1 to 36 balls at once. 401 without a token, 403 for a fan. |
 
 Send the token as `Authorization: Bearer <token>`. Everyone who signs up is a fan. The only admin is the account in the server's `ADMIN_EMAIL` and `ADMIN_PASSWORD` settings.
+
+New chat messages reach every connected fan on the same WebSocket, as `{"type":"chat","message":{...}}`. Missed chat is not replayed, so the app loads the newest 50 again after it reconnects.
 
 **Known limit:** a new fan who connects to the WebSocket with `since=0` gets the newest 1,000 balls (about 40 minutes), because sending the whole history to everyone who opens the app would be slow. A `history` message sent first says `"truncated": true` when this happens. Any other `since` gets every ball after it, and the API returns the full history for `since=0`.
 
