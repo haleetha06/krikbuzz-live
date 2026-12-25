@@ -1,6 +1,6 @@
 // The shapes the API sends. The server and the web app both import these.
 
-import type { BallMessage } from './messages.ts';
+import type { BallMessage, ChatMessage } from './messages.ts';
 
 export interface Match {
   id: string;
@@ -43,6 +43,17 @@ export interface SimulateResponse {
   matchId: string;
   lastSeq: number;
   balls: BallMessage[];
+}
+
+/** GET /api/matches/:id/chat, which anyone can read. */
+export interface ChatHistoryResponse {
+  /** The newest 50 messages, oldest first. */
+  messages: ChatMessage[];
+}
+
+/** POST /api/matches/:id/chat {text}, answered with 201. */
+export interface ChatResponse {
+  message: ChatMessage;
 }
 
 export interface ErrorResponse {
