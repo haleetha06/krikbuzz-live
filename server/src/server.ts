@@ -3,6 +3,7 @@ import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { setTimeout as wait } from 'node:timers/promises';
 import type pg from 'pg';
+import { CommentaryBook } from './ai/commentary.ts';
 import { createApp } from './app.ts';
 import { Tokens } from './auth/tokens.ts';
 import { BallStore } from './db/balls.ts';
@@ -24,7 +25,9 @@ export async function startServer(options: {
   jwtSecret: string;
 }): Promise<RunningServer> {
   const { pool, port, ballIntervalMs, jwtSecret } = options;
-  const store = new BallStore(pool, await loadScripts(pool));
+  const scripts = await loadScripts(pool);
+  const commentary = new CommentaryBook(scripts);
+  const store = new BallStore(pool, scripts, commentary);
 
   const users = new UserStore(pool);
 

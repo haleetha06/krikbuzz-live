@@ -37,6 +37,12 @@ export interface Delivery {
   target: number | null;
 }
 
+export interface Commentary {
+  text: string;
+  /** 'ai' was written by Gemini and passed our checks. 'template' was put together by code. */
+  source: 'ai' | 'template';
+}
+
 export interface BallMessage extends Delivery {
   type: 'ball';
   /** Goes up by 1 for every ball of a match id and never resets. */
@@ -46,6 +52,8 @@ export interface BallMessage extends Delivery {
   run: number;
   /** When the ball was bowled, by the server's clock, just before it was saved. */
   ts: string;
+  /** Always there. The lines are written ahead of time, so a ball never waits for the AI. */
+  commentary: Commentary;
 }
 
 /** Sent once when a fan connects, before any ball. */

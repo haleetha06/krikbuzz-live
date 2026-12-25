@@ -1,6 +1,7 @@
 // Reads and writes the balls that have been played.
 import type pg from 'pg';
 import type { BallMessage } from '../../../shared/messages.ts';
+import type { CommentaryBook } from '../ai/commentary.ts';
 import { nextPosition, scriptForRun } from '../sim/schedule.ts';
 import type { Scripts } from './scripts.ts';
 
@@ -16,13 +17,15 @@ export class BallStore {
   private readonly pool: pg.Pool;
   private readonly scripts: Scripts;
   private readonly scriptIds: number[];
+  private readonly commentary: CommentaryBook;
   /** Finishes when every read asked for so far is done. */
   private lastRead: Promise<unknown> = Promise.resolve();
 
-  constructor(pool: pg.Pool, scripts: Scripts) {
+  constructor(pool: pg.Pool, scripts: Scripts, commentary: CommentaryBook) {
     this.pool = pool;
     this.scripts = scripts;
     this.scriptIds = [...scripts.keys()];
+    this.commentary = commentary;
   }
 
   async lastSeq(matchId: string): Promise<number> {
@@ -103,6 +106,7 @@ export class BallStore {
       run: row.run,
       ...this.script(row.script_id)[row.ball_no - 1],
       ts: row.created_at.toISOString(),
+      commentary: this.commentary.lineFor({ scriptId: row.script_id, ballNo: row.ball_no }),
     };
   }
 }

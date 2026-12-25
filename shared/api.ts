@@ -45,6 +45,15 @@ export interface SimulateResponse {
   balls: BallMessage[];
 }
 
+/** The answer to POST /api/matches/:id/ask. */
+export interface AskResponse {
+  answer: string;
+  /** False when the match data cannot answer the question. `answer` then says so. */
+  answered: boolean;
+  /** The newest ball the answer counts, because the match goes on while a fan reads it. */
+  ballSeq: number;
+}
+
 export interface ErrorResponse {
   error: string;
   /** What is wrong with each field of a form, by field name. */
