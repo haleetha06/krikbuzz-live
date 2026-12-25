@@ -6,7 +6,7 @@ const API = 'https://generativelanguage.googleapis.com/v1beta';
 /** Can only pick from options we give it. It cannot write text. */
 const DECISION_MODEL = 'gemini-decision-2';
 /** Writes text. */
-const WRITING_MODEL = 'gemini-3.5-flash-lite';
+export const WRITING_MODEL = 'gemini-3.5-flash-lite';
 
 /** A fan is waiting for a decision. Nobody waits for writing. */
 const DECISION_TIMEOUT_MS = 2_500;

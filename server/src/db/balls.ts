@@ -2,7 +2,7 @@
 import type pg from 'pg';
 import type { BallMessage } from '../../../shared/messages.ts';
 import type { CommentaryBook } from '../ai/commentary.ts';
-import { nextPosition, scriptForRun } from '../sim/schedule.ts';
+import { nextPosition, scriptForRun, type Position } from '../sim/schedule.ts';
 import type { Scripts } from './scripts.ts';
 
 interface BallRow {
@@ -34,6 +34,15 @@ export class BallStore {
       [matchId],
     );
     return Number(rows[0].last_seq);
+  }
+
+  /** Where the match is now. */
+  async position(matchId: string): Promise<Position> {
+    const { rows } = await this.pool.query<{ run: number; ball_no: number }>(
+      'SELECT run, ball_no FROM matches WHERE id = $1',
+      [matchId],
+    );
+    return { run: rows[0].run, ballNo: rows[0].ball_no };
   }
 
   /**

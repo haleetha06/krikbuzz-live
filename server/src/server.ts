@@ -4,6 +4,8 @@ import type { AddressInfo } from 'node:net';
 import { setTimeout as wait } from 'node:timers/promises';
 import type pg from 'pg';
 import { CommentaryBook } from './ai/commentary.ts';
+import { loadCommentary, startCommentaryWriter } from './ai/commentaryWriter.ts';
+import type { Gemini } from './ai/gemini.ts';
 import { createApp } from './app.ts';
 import { Tokens } from './auth/tokens.ts';
 import { BallStore } from './db/balls.ts';
@@ -23,10 +25,14 @@ export async function startServer(options: {
   port: number;
   ballIntervalMs: number;
   jwtSecret: string;
+  /** Left out when there is no API key. Everything still works without it. */
+  gemini?: Gemini;
+  commentaryPauseMs?: number;
 }): Promise<RunningServer> {
-  const { pool, port, ballIntervalMs, jwtSecret } = options;
+  const { pool, port, ballIntervalMs, jwtSecret, gemini, commentaryPauseMs } = options;
   const scripts = await loadScripts(pool);
   const commentary = new CommentaryBook(scripts);
+  await loadCommentary(pool, commentary);
   const store = new BallStore(pool, scripts, commentary);
 
   const users = new UserStore(pool);
@@ -53,9 +59,21 @@ export async function startServer(options: {
     server.listen(port, resolve);
   });
 
+  const [firstMatch] = hubs.keys();
+  const stopWriter =
+    gemini &&
+    startCommentaryWriter({
+      pool,
+      gemini,
+      book: commentary,
+      position: () => store.position(firstMatch),
+      pauseMs: commentaryPauseMs,
+    });
+
   return {
     port: (server.address() as AddressInfo).port,
     async stop() {
+      stopWriter?.();
       // Stop playing first, so the next copy of the server can take over at once.
       await Promise.all(stopLoops.map((stopLoop) => stopLoop()));
       sockets.close();
