@@ -35,6 +35,7 @@ While changing code, run `npm run dev:server` and `npm run dev:web` in two termi
 | Folder | Holds |
 | --- | --- |
 | `server/src` | The API server. It also serves the built web app. |
+| `server/src/ai` | The Gemini client, commentary and its checks, and "Ask the match" |
 | `server/src/auth` | Passwords, login tokens and role checks |
 | `server/src/engine` | Cricket scoring rules, with no database or network |
 | `server/src/sim` | Makes up the matches and plays a ball every 2.5 seconds |
@@ -54,11 +55,22 @@ While changing code, run `npm run dev:server` and `npm run dev:web` in two termi
 | `GET /api/matches` | `{"matches":[...]}`, each with its newest ball and score |
 | `GET /api/matches/:id/balls?since=<seq>` | `{"balls":[...]}`, every ball after `seq` |
 | `WS /ws?matchId=<id>&since=<seq>` | Every ball after `seq`, then each new ball as it happens |
+| `POST /api/matches/:id/ask` `{question}` | `{"answer","answered","ballSeq"}`. `answered` is false when the match data can't answer. Needs a login. 429 after 30 questions in a minute. |
 | `POST /api/matches/:id/simulate` `{balls}` | Admin only. Plays 1 to 36 balls at once. 401 without a token, 403 for a fan. |
 
 Send the token as `Authorization: Bearer <token>`. Everyone who signs up is a fan. The only admin is the account in the server's `ADMIN_EMAIL` and `ADMIN_PASSWORD` settings.
 
 **Known limit:** a new fan who connects to the WebSocket with `since=0` gets the newest 1,000 balls (about 40 minutes), because sending the whole history to everyone who opens the app would be slow. A `history` message sent first says `"truncated": true` when this happens. Any other `since` gets every ball after it, and the API returns the full history for `since=0`.
+
+## How the AI is kept honest
+
+The AI is Google's Gemini, on its free tier. Without a `GEMINI_API_KEY` the app still works, using lines and keywords of our own.
+
+**Ask the match.** The AI never writes an answer or a number. It only picks a topic from a fixed list, such as "top scorer", or "cannot answer" (`ai/ask.ts`). Our code then finds the player, over or innings in the question, adds up the stored balls and writes the sentence (`ai/topics.ts`). If the AI is off or fails, keywords pick the topic. The worst the AI can do is pick the wrong topic, and every answer says what its numbers are.
+
+**Commentary.** The demo replays 8 simulated matches, so each ball needs only one line, ever. A background job sends Gemini 10 balls at a time, ahead of the match, with only the names and what happened. `ai/lineCheck.ts` then refuses a line that has another number, an unknown name, a different result, a shot or a place, and the ball keeps a line made by code. Good lines are kept in the database and in memory, so a ball never waits for the AI. Each ball carries its line as `commentary: {"text","source"}`, where `source` is `ai` or `template`.
+
+**Known limits.** The commentary check looks at words, not meaning. It would miss a line that swaps the batter and the bowler. For the first minutes after the key is added, some balls still have a template line.
 
 ## Speed test
 
@@ -77,6 +89,7 @@ In PowerShell, set the address first with `$env:LIVE_URL = 'https://example.com'
 | --- | --- |
 | `DATABASE_URL` | On Supabase, **Connect > Session pooler**. It ends in port `5432`. |
 | `DATABASE_CA_CERT` | On Supabase, **Database Settings > SSL Configuration**. Download the certificate, open it in a text editor, and copy everything, including the `BEGIN` and `END` lines. |
+| `GEMINI_API_KEY` | Optional. A free key from [Google AI Studio](https://aistudio.google.com/apikey), in a project with no billing. |
 | `ADMIN_EMAIL`, `ADMIN_PASSWORD` | Your choice. Use a long password that you use nowhere else. |
 
 The server refuses to start with a database on another machine unless it has the certificate. It makes the connection encrypted and proves the database is the real one.
