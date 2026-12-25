@@ -6,9 +6,11 @@ import type pg from 'pg';
 import { createApp } from './app.ts';
 import { Tokens } from './auth/tokens.ts';
 import { BallStore } from './db/balls.ts';
+import { PredictionStore } from './db/predictions.ts';
 import { loadScripts } from './db/scripts.ts';
 import { UserStore } from './db/users.ts';
 import { MatchHub } from './realtime/hub.ts';
+import { LiveLeaderboard } from './realtime/liveLeaderboard.ts';
 import { attachSocketServer } from './realtime/socketServer.ts';
 import { startMatchLoop } from './sim/loop.ts';
 
@@ -34,8 +36,17 @@ export async function startServer(options: {
   const hubs = new Map(rows.map((match) => [match.id, new MatchHub(match, store)]));
   for (const hub of hubs.values()) await hub.catchUpWithDatabase();
 
+  const predictions = new PredictionStore(pool, store);
+  const leaderboards = new Map<string, LiveLeaderboard>();
+  for (const [matchId, hub] of hubs) {
+    const leaderboard = new LiveLeaderboard(hub, predictions);
+    await leaderboard.start();
+    leaderboards.set(matchId, leaderboard);
+  }
+
+  const tokens = new Tokens(jwtSecret);
   const server = createServer(
-    createApp({ pool, store, hubs, users, tokens: new Tokens(jwtSecret) }),
+    createApp({ pool, store, hubs, users, tokens, predictions, leaderboards }),
   );
   const sockets = attachSocketServer(server, hubs);
   const stopLoops = [...hubs.values()].map((hub) =>
