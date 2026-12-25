@@ -45,18 +45,25 @@ describe('tokens', () => {
 });
 
 describe('login limit', () => {
-  it('blocks the 11th attempt for one email, and forgets after 15 minutes', () => {
+  const wrongPasswords = (limit: LoginLimit, count: number) => {
+    for (let i = 0; i < count; i++) limit.recordWrong('a@example.com', 0);
+  };
+
+  it('blocks one email after 10 wrong passwords, and forgets after 15 minutes', () => {
     const limit = new LoginLimit();
-    for (let i = 0; i < 10; i++) expect(limit.allows('a@example.com', 0)).toBe(true);
-    expect(limit.allows('a@example.com', 0)).toBe(false);
-    expect(limit.allows('b@example.com', 0)).toBe(true);
-    expect(limit.allows('a@example.com', 15 * 60 * 1_000)).toBe(true);
+    wrongPasswords(limit, 9);
+    expect(limit.isBlocked('a@example.com', 0)).toBe(false);
+    wrongPasswords(limit, 1);
+    expect(limit.isBlocked('a@example.com', 0)).toBe(true);
+    expect(limit.isBlocked('b@example.com', 0)).toBe(false);
+    expect(limit.isBlocked('a@example.com', 15 * 60 * 1_000)).toBe(false);
   });
 
   it('starts again after a correct password', () => {
     const limit = new LoginLimit();
-    for (let i = 0; i < 10; i++) limit.allows('a@example.com');
+    wrongPasswords(limit, 9);
     limit.clear('a@example.com');
-    expect(limit.allows('a@example.com')).toBe(true);
+    wrongPasswords(limit, 9);
+    expect(limit.isBlocked('a@example.com', 0)).toBe(false);
   });
 });

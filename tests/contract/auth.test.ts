@@ -106,6 +106,16 @@ describe('logging in', () => {
   });
 });
 
+describe('one account logging in from many places at once', () => {
+  it('lets every correct password in', async () => {
+    const email = newEmail();
+    await signup({ email });
+    const logins = Array.from({ length: 30 }, () => post('/auth/login', { email, password: PASSWORD }));
+    const statuses = (await Promise.all(logins)).map((result) => result.status);
+    expect(new Set(statuses)).toEqual(new Set([200]));
+  });
+});
+
 describe('POST /api/matches/:id/simulate', () => {
   it('needs a valid token, and an admin', async () => {
     expect((await post('/matches/demo/simulate', {})).status).toBe(401);
@@ -168,6 +178,10 @@ describe('the admin account', () => {
     const found = await users.findByEmail(email);
     expect(found?.user.role).toBe('fan');
     expect((await post('/auth/login', { email, password: PASSWORD })).status).toBe(200);
+  });
+
+  it('needs a long password', async () => {
+    await expect(ensureAdmin(users, newEmail(), 'short')).rejects.toThrow('ADMIN_PASSWORD');
   });
 
   it('gets a new password when the setting changes', async () => {

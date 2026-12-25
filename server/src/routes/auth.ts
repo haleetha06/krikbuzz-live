@@ -52,13 +52,19 @@ export function authRoutes(users: UserStore, tokens: Tokens): Router {
 
   router.post('/login', async (req, res) => {
     const input = validate(loginSchema, req.body);
-    if (!loginLimit.allows(input.email)) {
+    const refuseIfBlocked = () => {
+      if (!loginLimit.isBlocked(input.email)) return;
       throw new HttpError(429, 'Too many wrong passwords. Try again in 15 minutes.');
-    }
+    };
+    refuseIfBlocked();
 
     const found = await users.findByEmail(input.email);
     const matches = await passwordMatches(input.password, found?.passwordHash);
+    // Ask again, because many guesses sent together all pass the first check. Passwords are
+    // checked one at a time, so by now the wrong ones before this one have been counted.
+    refuseIfBlocked();
     if (!found || !matches) {
+      loginLimit.recordWrong(input.email);
       // The same answer for both, so nobody can find out who has an account.
       throw new HttpError(401, 'Wrong email or password');
     }
