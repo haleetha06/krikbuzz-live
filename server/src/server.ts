@@ -44,7 +44,7 @@ export async function startServer(options: {
   for (const hub of hubs.values()) await hub.catchUpWithDatabase();
 
   const server = createServer(
-    createApp({ pool, store, hubs, users, tokens: new Tokens(jwtSecret) }),
+    createApp({ pool, store, hubs, users, tokens: new Tokens(jwtSecret), gemini }),
   );
   const sockets = attachSocketServer(server, hubs);
   const stopLoops = [...hubs.values()].map((hub) =>

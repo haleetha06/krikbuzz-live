@@ -45,6 +45,17 @@ export class BallStore {
     return { run: rows[0].run, ballNo: rows[0].ball_no };
   }
 
+  /** Every ball so far of the simulated match that is being played now. */
+  async currentMatch(matchId: string): Promise<BallMessage[]> {
+    const { rows } = await this.pool.query<{ last_seq: string; ball_no: number }>(
+      'SELECT last_seq, ball_no FROM matches WHERE id = $1',
+      [matchId],
+    );
+    // ball_no counts from 1 in each match, so it also says how many balls belong to it.
+    const { last_seq: lastSeq, ball_no: played } = rows[0];
+    return this.read(matchId, Number(lastSeq) - played, played);
+  }
+
   /**
    * Up to `limit` balls after `since`, oldest first. Reads take turns, so however many fans
    * are catching up, they use one database connection between them.
