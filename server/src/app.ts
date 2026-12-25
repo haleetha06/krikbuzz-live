@@ -1,6 +1,7 @@
 import path from 'node:path';
 import compression from 'compression';
 import express, { type NextFunction, type Request, type Response } from 'express';
+import { rateLimit } from 'express-rate-limit';
 import type pg from 'pg';
 import type { ErrorResponse } from '../../shared/api.ts';
 import { requireAdmin, requireUser } from './auth/middleware.ts';
@@ -15,6 +16,10 @@ import { simulateRoutes } from './routes/simulate.ts';
 
 const WEB_DIR = path.resolve(import.meta.dirname, '../../web/dist');
 
+/** Far more than the app ever needs, but it stops one address from flooding the small server. */
+const MAX_REQUESTS_PER_MINUTE = 1_200;
+const MAX_LOGINS_PER_MINUTE = 300;
+
 interface AppOptions {
   pool: pg.Pool;
   store: BallStore;
@@ -27,6 +32,8 @@ interface AppOptions {
 export function createApp(options: AppOptions): express.Express {
   const app = express();
   app.disable('x-powered-by');
+  // The host passes requests on to us, and says in a header which address they came from.
+  app.set('trust proxy', 1);
   // Makes a long list of balls about 20 times smaller on the network.
   app.use(compression());
   // Our requests are short, so anything bigger than 10 KB is refused.
@@ -39,7 +46,8 @@ export function createApp(options: AppOptions): express.Express {
   });
 
   const { pool, users, tokens, hubs } = options;
-  app.use('/api/auth', authRoutes(users, tokens));
+  app.use('/api', limitPerMinute(MAX_REQUESTS_PER_MINUTE));
+  app.use('/api/auth', limitPerMinute(MAX_LOGINS_PER_MINUTE), authRoutes(users, tokens));
   app.use('/api/matches', matchRoutes(options));
   app.use(
     '/api/matches/:id/simulate',
@@ -70,6 +78,11 @@ export function createApp(options: AppOptions): express.Express {
   );
 
   return app;
+}
+
+function limitPerMinute(limit: number) {
+  const message: ErrorResponse = { error: 'Too many requests. Try again in a minute.' };
+  return rateLimit({ windowMs: 60_000, limit, message, standardHeaders: true, legacyHeaders: false });
 }
 
 /** express.json() throws this when a body is too long or is not JSON. */
