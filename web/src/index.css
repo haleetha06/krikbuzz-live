@@ -1,55 +1,740 @@
-/* A plain starting point. The scoreboard design comes with the match screens. */
+/*
+  The look: a hand-painted scoreboard at a cricket ground, with number plates on hooks.
+  Below it is the white of a sight screen, so the text is easy to read in sunlight.
+  Marigold means a boundary and red means a wicket. Nothing else on the live screen has a colour.
+*/
 :root {
-  --board: #12352a;
-  --cream: #f6efdc;
-  font-family: system-ui, sans-serif;
-  color: var(--cream);
-  background: var(--board);
+  color-scheme: light dark;
+  --board: #12382b;
+  --plate: #0a211a;
+  --hook: #0e2c22;
+  --paint: #f4f1e4;
+  --paint-soft: #b4c7bb;
+  --marigold: #f5a81c;
+  --wicket: #c5281c;
+
+  --page: light-dark(#f8faf7, #0c1d17);
+  --ink: light-dark(#10251d, #eaf0ea);
+  --ink-soft: light-dark(#4b5f55, #a3b5aa);
+  --line: light-dark(#d3dcd5, #264036);
+  --strong: light-dark(#12382b, #eaf0ea);
+  --on-strong: light-dark(#f4f1e4, #10251d);
+  --problem: light-dark(#b01f14, #ff9c8f);
+
+  --signwriting: Khand, 'Arial Narrow', sans-serif;
+  font: 1rem/1.45 system-ui, sans-serif;
+  color: var(--ink);
+  background: var(--page);
 }
 
-body {
-  margin: 0;
+* {
+  box-sizing: border-box;
 }
 
-main {
-  max-width: 40rem;
-  margin: 0 auto;
-  padding: 1rem;
-}
-
-h1 {
-  font-size: 1.5rem;
-}
-
-h2 {
-  font-size: 1rem;
-}
-
-ul {
+body,
+h1,
+h2,
+h3,
+p,
+ul,
+ol,
+dl,
+dd {
   margin: 0;
   padding: 0;
+}
+
+ul,
+ol {
   list-style: none;
 }
 
-li {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  gap: 0.25rem 1rem;
-  padding: 0.75rem 0;
-  border-top: 1px solid currentColor;
+h2,
+h3 {
+  font: 600 1.5rem/1.1 var(--signwriting);
+}
+
+h3 {
+  margin-top: 1.25rem;
+  font-size: 1.25rem;
+}
+
+button,
+input {
+  min-height: 2.75rem;
+  font: inherit;
+  color: inherit;
 }
 
 button {
-  min-height: 2.75rem;
   padding: 0 1rem;
-  font: inherit;
-  color: var(--board);
-  background: var(--cream);
-  border: 0;
+  background: none;
+  border: 1px solid currentColor;
+  border-radius: 2px;
+  cursor: pointer;
+  touch-action: manipulation;
 }
 
-button:focus-visible {
-  outline: 3px solid var(--cream);
-  outline-offset: 3px;
+button:disabled {
+  cursor: default;
+}
+
+:focus-visible {
+  outline: 3px solid var(--strong);
+  outline-offset: 2px;
+}
+
+.main-button {
+  color: var(--on-strong);
+  background: var(--strong);
+  border-color: var(--strong);
+}
+
+.text-button {
+  width: 100%;
+  border: 0;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+.quiet {
+  color: var(--ink-soft);
+}
+
+.problem {
+  color: var(--problem);
+}
+
+.problem:empty {
+  display: none;
+}
+
+.empty {
+  display: grid;
+  gap: 0.75rem;
+  justify-items: start;
+}
+
+/* Hidden from the eye, read out by a screen reader. */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* Page: the header, board and tabs stay put. Only the panel between them scrolls. */
+.screen {
+  display: flex;
+  flex-direction: column;
+  height: 100dvh;
+}
+
+header {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0 0.75rem;
+  color: var(--paint);
+  background: var(--board);
+}
+
+h1 {
+  font: 600 1.375rem/1 var(--signwriting);
+}
+
+.simulation {
+  font-size: 0.8125rem;
+  color: var(--paint-soft);
+}
+
+header button {
+  margin-left: auto;
+  padding: 0 0.25rem;
+  border: 0;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+main {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.panel,
+.feed-column {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  padding: 0.75rem;
+  overflow-y: auto;
+}
+
+/* Scoreboard */
+.board {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.5rem;
+  padding: 0 0.75rem 0.625rem;
+  color: var(--paint);
+  background: var(--board);
+  isolation: isolate;
+}
+
+.board :focus-visible,
+header :focus-visible {
+  outline-color: var(--paint);
+}
+
+.teams {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding-top: 0.375rem;
+  font-size: 0.8125rem;
+  color: var(--paint-soft);
+  white-space: nowrap;
+  border-top: 2px solid var(--paint);
+}
+
+.teams strong {
+  font: 600 1.5rem/1 var(--signwriting);
+  color: var(--paint);
+}
+
+.numbers {
+  display: flex;
+  justify-content: space-between;
+}
+
+.overs {
+  display: flex;
+}
+
+.plates {
+  font-size: 0.8125rem;
+  line-height: 1.4;
+  color: var(--paint-soft);
+}
+
+.hooks {
+  display: flex;
+  gap: 2px;
+}
+
+.plate {
+  width: clamp(2.125rem, 9.6vw, 2.625rem);
+  height: 3.25rem;
+  font: 600 3.25rem/3.7rem var(--signwriting);
+  color: var(--paint);
+  text-align: center;
+  background: var(--plate);
+}
+
+.plate.empty {
+  background: var(--hook);
+}
+
+.point {
+  width: 0.75rem;
+  font: 600 3.25rem/3.7rem var(--signwriting);
+  text-align: center;
+}
+
+.players {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 1.5rem;
+  min-height: 2.75rem;
+  font-size: 0.875rem;
+  line-height: 1.375rem;
+}
+
+.players li {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.375rem;
+  white-space: nowrap;
+}
+
+.bowler {
+  display: grid;
+  text-align: right;
+}
+
+.players .name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.players b {
+  font-variant-numeric: tabular-nums;
+}
+
+.players small {
+  font-size: 0.8125rem;
+  color: var(--paint-soft);
+}
+
+.latest {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  /* Room for 3 lines, such as a result, so the board never changes height. */
+  min-height: 3rem;
+  font-size: 0.8125rem;
+  line-height: 1.2;
+}
+
+.latest ol {
+  display: flex;
+  gap: 0.25rem;
+}
+
+.latest > p {
+  text-align: right;
+}
+
+.lost {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.marker {
+  display: inline-grid;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  font: 600 1.1875rem/1 var(--signwriting);
+  border: 1.5px solid currentColor;
+  border-radius: 50%;
+}
+
+.marker > span:first-child {
+  translate: 0 0.08em;
+}
+
+.marker.boundary {
+  color: #10251d;
+  background: var(--marigold);
+  border-color: var(--marigold);
+}
+
+.marker.wicket {
+  color: #fff;
+  background: var(--wicket);
+  border-color: var(--wicket);
+}
+
+/* Only opacity and movement are animated, so a cheap phone keeps up. */
+/* The flash is behind the numbers, so it never hides the score. */
+.wicket-flash {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  background: var(--wicket);
+  opacity: 0;
+  pointer-events: none;
+  animation: fade 1.2s ease-out;
+}
+
+.flips .plate:not(.empty) {
+  position: relative;
+  animation: flip 0.45s ease-out;
+}
+
+.flips .plate:not(.empty)::after {
+  position: absolute;
+  inset: 0;
+  content: '';
+  background: var(--marigold);
+  mix-blend-mode: multiply;
+  opacity: 0;
+  animation: fade 1.4s ease-out;
+}
+
+@keyframes fade {
+  from {
+    opacity: 0.85;
+  }
+}
+
+@keyframes flip {
+  from {
+    transform: perspective(12rem) rotateX(-90deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+/* Ball by ball */
+.ball {
+  display: grid;
+  grid-template-columns: 2.25rem 2rem 1fr;
+  gap: 0.625rem;
+  align-items: center;
+  padding: 0.5rem 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.ball-number {
+  font: 600 1.1875rem/1 var(--signwriting);
+  color: var(--ink-soft);
+}
+
+.is-wicket p {
+  font-weight: 600;
+}
+
+.over-end {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0 1rem;
+  margin: 0 -0.75rem;
+  padding: 0.375rem 0.75rem;
+  font-size: 0.875rem;
+  color: var(--paint);
+  background: var(--board);
+}
+
+.feed > li:first-child .over-end {
+  margin-top: -0.75rem;
+  border-top: 1px solid var(--paint-soft);
+}
+
+.missed {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-bottom: 0.75rem;
+  font-weight: 600;
+}
+
+.missed button {
+  flex: none;
+}
+
+.was-missed .ball-number {
+  color: var(--ink);
+  text-decoration: underline 2px;
+  text-underline-offset: 0.2em;
+}
+
+.admin {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding-bottom: 0.75rem;
+}
+
+/* Tabs */
+.tabs {
+  display: flex;
+  padding-bottom: env(safe-area-inset-bottom);
+  background: var(--page);
+  border-top: 1px solid var(--line);
+}
+
+.tabs button {
+  flex: 1;
+  min-height: 3.25rem;
+  padding: 0;
+  font: 600 1.1875rem/1 var(--signwriting);
+  color: var(--ink-soft);
+  border: 0;
+  border-top: 3px solid transparent;
+}
+
+.tabs button[data-state='active'] {
+  color: var(--ink);
+  border-top-color: var(--strong);
+}
+
+.tabs :focus-visible {
+  outline-offset: -3px;
+}
+
+/* Predict */
+.buckets {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 0.5rem;
+  margin: 0.75rem 0;
+}
+
+.buckets button {
+  display: grid;
+  gap: 0.25rem;
+  place-content: center;
+  min-height: 5.5rem;
+  padding: 0;
+  color: var(--paint);
+  background: var(--board);
+  border-color: var(--board);
+}
+
+.buckets b {
+  font: 600 2.25rem/1 var(--signwriting);
+}
+
+.buckets button:disabled {
+  color: var(--ink-soft);
+  background: none;
+  border-color: var(--line);
+}
+
+.buckets button[aria-pressed='true'] {
+  color: #10251d;
+  background: var(--marigold);
+  border-color: var(--marigold);
+}
+
+.predict .quiet,
+.predict .problem {
+  margin: 0.5rem 0;
+}
+
+.picks li {
+  display: grid;
+  grid-template-columns: 1fr 3rem 6.5rem;
+  gap: 0.5rem;
+  padding: 0.625rem 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.picks span:last-child {
+  text-align: right;
+}
+
+/* Leaderboard */
+.leaders {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.leaders caption,
+.leaders th {
+  padding-bottom: 0.5rem;
+  font-size: 0.875rem;
+  font-weight: 400;
+  color: var(--ink-soft);
+  text-align: left;
+}
+
+.leaders td {
+  padding: 0.625rem 0;
+  overflow-wrap: anywhere;
+  border-top: 1px solid var(--line);
+}
+
+.leaders :is(th, td):first-child {
+  width: 3.5rem;
+}
+
+.leaders :is(th, td):last-child {
+  width: 4.5rem;
+  text-align: right;
+}
+
+.leaders td:last-child,
+.leaders td:first-child {
+  font: 600 1.25rem/1 var(--signwriting);
+}
+
+.leaders .mine td {
+  font-weight: 600;
+  border-block: 2px solid var(--strong);
+}
+
+/* Chat and Ask */
+.composer {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.composer input {
+  flex: 1;
+  min-width: 0;
+}
+
+.composer .problem {
+  width: 100%;
+}
+
+.composer small {
+  color: var(--ink-soft);
+}
+
+input {
+  padding: 0 0.75rem;
+  background: none;
+  border: 1px solid var(--ink-soft);
+  border-radius: 2px;
+}
+
+.chat {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  height: 100%;
+}
+
+.chat ol {
+  flex: 1;
+  overflow-y: auto;
+}
+
+.chat li {
+  padding: 0.3125rem 0;
+  overflow-wrap: anywhere;
+}
+
+.chat .mine b {
+  text-decoration: underline 2px;
+  text-underline-offset: 0.2em;
+}
+
+.ask {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.suggestions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.suggestions button {
+  padding: 0 0.75rem;
+  border-color: var(--line);
+}
+
+.ask dl > div {
+  padding: 0.75rem 0;
+  border-top: 1px solid var(--line);
+}
+
+.ask dt {
+  color: var(--ink-soft);
+}
+
+.ask dd {
+  font-size: 1.125rem;
+}
+
+/* Short messages at the bottom, never over the score */
+[data-sonner-toaster] [data-sonner-toast][data-styled='true'] {
+  gap: 0;
+  padding: 0.75rem;
+  font-family: inherit;
+  font-size: 0.9375rem;
+  color: var(--paint);
+  background: var(--board);
+  border: 1px solid var(--paint);
+  border-radius: 2px;
+  box-shadow: none;
+}
+
+[data-sonner-toaster] [data-sonner-toast][data-styled='true'] [data-description] {
+  color: var(--paint-soft);
+}
+
+/* Sign up and log in */
+.auth {
+  width: min(24rem, calc(100vw - 1.5rem));
+  padding: 1.25rem;
+  color: var(--ink);
+  background: var(--page);
+  border: 0;
+  border-top: 6px solid var(--board);
+}
+
+.auth::backdrop {
+  background: rgb(5 20 15 / 0.6);
+}
+
+.auth form {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.auth .choices {
+  display: flex;
+  justify-content: space-between;
+}
+
+.auth .text-button {
+  width: auto;
+  padding: 0;
+}
+
+.field {
+  display: grid;
+  gap: 0.25rem;
+}
+
+/* A short screen, usually because the keyboard is open: keep only the score itself. */
+@media (max-height: 30rem) {
+  .players,
+  .latest,
+  .tabs,
+  .composer small {
+    display: none;
+  }
+}
+
+/* A laptop: board and feed on the left, one tab on the right. */
+@media (min-width: 60rem) {
+  .screen {
+    display: grid;
+    grid-template: auto auto minmax(0, 1fr) / 1fr 28rem 28rem 1fr;
+    column-gap: 2.5rem;
+  }
+
+  header {
+    grid-column: 1 / -1;
+    padding: 0 calc(50% - 29.25rem);
+  }
+
+  main {
+    display: contents;
+  }
+
+  .board {
+    grid-area: 2 / 2;
+  }
+
+  .feed-column {
+    grid-area: 3 / 2;
+  }
+
+  .tabs {
+    grid-area: 2 / 3;
+    align-self: start;
+    border-top: 0;
+    border-bottom: 1px solid var(--line);
+  }
+
+  .panel {
+    grid-area: 2 / 3 / 4;
+    margin-top: 3.5rem;
+  }
 }
