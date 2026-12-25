@@ -18,6 +18,7 @@ const INSTRUCTIONS = `You are a cricket commentator. For each ball, write one li
 Use only the facts given for that ball:
 - Name the batter. You may also name the bowler and the fielder. Name nobody else.
 - Say what happened using the exact words in "event", for example "four", "single", "wide" or "caught". For "no run", say "dot ball" or "no run".
+- Start every sentence with a name from the facts, or with A, An, The, It, That, What, With, Just, Only, Out, Four, Six, Wide, Dot, Good or Great. Use no other capital letters.
 - Write no digits, and no number except the runs in "event".
 - Never mention the shot, the type of delivery, where the ball went, the score, the crowd, or anything that happened before or after.
 Return one line for every id.`;
