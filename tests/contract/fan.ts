@@ -1,9 +1,10 @@
 import { WebSocket } from 'ws';
-import type { BallMessage, HistoryMessage, ServerMessage } from '../../shared/messages.ts';
+import type { BallMessage, HistoryMessage, LeaderboardMessage, ServerMessage } from '../../shared/messages.ts';
 
 /** A test fan: connects like the app does and remembers everything it receives. */
 export class Fan {
   readonly balls: BallMessage[] = [];
+  readonly leaderboards: LeaderboardMessage[] = [];
   history: HistoryMessage | null = null;
   readonly closed: Promise<{ code: number; reason: string }>;
   private readonly socket: WebSocket;
@@ -13,6 +14,7 @@ export class Fan {
     this.socket.on('message', (data) => {
       const message = JSON.parse(data.toString()) as ServerMessage;
       if (message.type === 'ball') this.balls.push(message);
+      if (message.type === 'leaderboard') this.leaderboards.push(message);
       if (message.type === 'history') this.history = message;
     });
     this.closed = new Promise((resolve) => {
