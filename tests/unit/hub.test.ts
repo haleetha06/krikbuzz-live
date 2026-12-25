@@ -25,7 +25,7 @@ class FakeSocket extends EventEmitter {
 const ball = (seq: number) => ({ type: 'ball', seq }) as BallMessage;
 
 function hubWithBalls(count: number): MatchHub {
-  const hub = new MatchHub('demo', {} as BallStore);
+  const hub = new MatchHub({ id: 'demo', name: 'Demo' }, {} as BallStore);
   for (let seq = 1; seq <= count; seq++) hub.publish(ball(seq));
   return hub;
 }

@@ -11,13 +11,15 @@ const MAX_WAITING_BYTES = 2_000_000;
 
 export class MatchHub {
   readonly matchId: string;
+  readonly name: string;
   readonly recent = new RecentBalls(RECENT_BALLS);
   private readonly store: BallStore;
   /** Each live fan, with the last seq they already had when they joined. */
   private readonly live = new Map<WebSocket, number>();
 
-  constructor(matchId: string, store: BallStore) {
-    this.matchId = matchId;
+  constructor(match: { id: string; name: string }, store: BallStore) {
+    this.matchId = match.id;
+    this.name = match.name;
     this.store = store;
   }
 

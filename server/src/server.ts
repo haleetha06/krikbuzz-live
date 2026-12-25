@@ -23,11 +23,13 @@ export async function startServer(options: {
   const { pool, port, ballIntervalMs } = options;
   const store = new BallStore(pool, await loadScripts(pool));
 
-  const { rows } = await pool.query<{ id: string }>('SELECT id FROM matches');
-  const hubs = new Map(rows.map(({ id }) => [id, new MatchHub(id, store)]));
+  const { rows } = await pool.query<{ id: string; name: string }>(
+    'SELECT id, name FROM matches ORDER BY created_at, id',
+  );
+  const hubs = new Map(rows.map((match) => [match.id, new MatchHub(match, store)]));
   for (const hub of hubs.values()) await hub.catchUpWithDatabase();
 
-  const server = createServer(createApp({ pool, store, hubs }));
+  const server = createServer(createApp({ store, hubs }));
   const sockets = attachSocketServer(server, hubs);
   const stopLoops = [...hubs.values()].map((hub) =>
     startMatchLoop({ pool, store, hub, ballIntervalMs }),

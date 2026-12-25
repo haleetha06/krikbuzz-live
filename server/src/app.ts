@@ -1,7 +1,6 @@
 import path from 'node:path';
 import compression from 'compression';
 import express, { type NextFunction, type Request, type Response } from 'express';
-import type pg from 'pg';
 import type { ErrorResponse } from '../../shared/api.ts';
 import type { BallStore } from './db/balls.ts';
 import type { MatchHub } from './realtime/hub.ts';
@@ -10,7 +9,6 @@ import { matchRoutes } from './routes/matches.ts';
 const WEB_DIR = path.resolve(import.meta.dirname, '../../web/dist');
 
 interface AppOptions {
-  pool: pg.Pool;
   store: BallStore;
   hubs: Map<string, MatchHub>;
 }

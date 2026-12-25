@@ -1,7 +1,6 @@
 import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import { Router } from 'express';
-import type pg from 'pg';
 import type { MatchesResponse } from '../../../shared/api.ts';
 import type { BallStore } from '../db/balls.ts';
 import { parseSince } from '../engine/since.ts';
@@ -10,21 +9,18 @@ import type { MatchHub } from '../realtime/hub.ts';
 const BATCH = 1_000;
 
 interface MatchRoutesOptions {
-  pool: pg.Pool;
   store: BallStore;
   hubs: Map<string, MatchHub>;
 }
 
-export function matchRoutes({ pool, store, hubs }: MatchRoutesOptions): Router {
+export function matchRoutes({ store, hubs }: MatchRoutesOptions): Router {
   const router = Router();
 
-  router.get('/', async (_req, res) => {
-    const { rows } = await pool.query<{ id: string; name: string }>(
-      'SELECT id, name FROM matches ORDER BY created_at, id',
-    );
+  // Every fan asks for this list, so it comes from memory and never touches the database.
+  router.get('/', (_req, res) => {
     const body: MatchesResponse = { matches: [] };
-    for (const { id, name } of rows) {
-      const lastBall = hubs.get(id)?.recent.newest;
+    for (const { matchId: id, name, recent } of hubs.values()) {
+      const lastBall = recent.newest;
       if (!lastBall) continue;
       const { innings, battingTeam, bowlingTeam } = lastBall;
       body.matches.push({
