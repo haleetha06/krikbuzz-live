@@ -1,0 +1,62 @@
+import jwt from 'jsonwebtoken';
+import { describe, expect, it } from 'vitest';
+import { LoginLimit } from '../../server/src/auth/loginLimit.ts';
+import { hashPassword, passwordMatches } from '../../server/src/auth/passwords.ts';
+import { Tokens } from '../../server/src/auth/tokens.ts';
+
+const SECRET = 'only-for-tests-not-a-real-secret-0000';
+
+describe('passwords', () => {
+  it('match only the right password', async () => {
+    const stored = await hashPassword('cover-drive');
+    expect(stored).not.toContain('cover-drive');
+    expect(await passwordMatches('cover-drive', stored)).toBe(true);
+    expect(await passwordMatches('square-cut', stored)).toBe(false);
+  });
+
+  it('get a different hash each time', async () => {
+    expect(await hashPassword('same')).not.toBe(await hashPassword('same'));
+  });
+
+  it('never match for an unknown account', async () => {
+    expect(await passwordMatches('anything', undefined)).toBe(false);
+  });
+});
+
+describe('tokens', () => {
+  const tokens = new Tokens(SECRET);
+
+  it('give back the user they were made for', () => {
+    expect(tokens.read(tokens.create('user-1'))).toBe('user-1');
+  });
+
+  it('are refused when fake, unsigned or expired', () => {
+    const other = new Tokens('another-secret-that-is-long-enough-00');
+    const unsigned = jwt.sign({}, '', { algorithm: 'none', subject: 'user-1' });
+    const expired = jwt.sign({}, SECRET, { subject: 'user-1', expiresIn: -1 });
+    for (const bad of [other.create('user-1'), unsigned, expired, 'nonsense', '']) {
+      expect(tokens.read(bad)).toBeNull();
+    }
+  });
+
+  it('need a long secret', () => {
+    expect(() => new Tokens('short')).toThrow('JWT_SECRET');
+  });
+});
+
+describe('login limit', () => {
+  it('blocks the 11th attempt for one email, and forgets after 15 minutes', () => {
+    const limit = new LoginLimit();
+    for (let i = 0; i < 10; i++) expect(limit.allows('a@example.com', 0)).toBe(true);
+    expect(limit.allows('a@example.com', 0)).toBe(false);
+    expect(limit.allows('b@example.com', 0)).toBe(true);
+    expect(limit.allows('a@example.com', 15 * 60 * 1_000)).toBe(true);
+  });
+
+  it('starts again after a correct password', () => {
+    const limit = new LoginLimit();
+    for (let i = 0; i < 10; i++) limit.allows('a@example.com');
+    limit.clear('a@example.com');
+    expect(limit.allows('a@example.com')).toBe(true);
+  });
+});
