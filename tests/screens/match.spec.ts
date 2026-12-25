@@ -88,6 +88,7 @@ test('a fan can ask about the match', async ({ page }) => {
   await page.getByRole('tab', { name: 'Ask' }).click();
   await page.getByRole('button', { name: 'Who is the top scorer?' }).click();
   await expect(page.locator('dd').first()).toContainText(/\d/);
+  await expect(page.locator('dd').first()).toBeInViewport({ ratio: 1 });
 });
 
 for (const colorScheme of ['light', 'dark'] as const) {

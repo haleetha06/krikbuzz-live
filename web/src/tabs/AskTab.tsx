@@ -67,16 +67,7 @@ export default function AskTab({ matchId }: { matchId: string }) {
         </button>
       </form>
 
-      <ul className="suggestions" aria-label="Questions to try">
-        {SUGGESTIONS.map((question) => (
-          <li key={question}>
-            <button type="button" disabled={isWaiting} onClick={() => ask(question)}>
-              {question}
-            </button>
-          </li>
-        ))}
-      </ul>
-
+      {/* Above the suggestions, so the answer is on screen without scrolling. */}
       <dl aria-live="polite">
         {exchanges.map(({ id, question, answer, failed }) => (
           <div key={id}>
@@ -87,6 +78,17 @@ export default function AskTab({ matchId }: { matchId: string }) {
           </div>
         ))}
       </dl>
+
+      <ul className="suggestions" aria-label="Questions to try">
+        {SUGGESTIONS.map((question) => (
+          <li key={question}>
+            <button type="button" disabled={isWaiting} onClick={() => ask(question)}>
+              {question}
+            </button>
+          </li>
+        ))}
+      </ul>
+
       <p className="quiet">
         Every number comes from the balls bowled in this match. Google’s AI may read your question
         to understand it, and Google may use it to improve its products.
