@@ -67,6 +67,23 @@ export interface PongMessage {
   serverTime: number;
 }
 
+/** One chat message that passed moderation. */
+export interface ChatMessage {
+  /** Goes up over time. Sort by it, and use it to skip a message you already have. */
+  id: number;
+  matchId: string;
+  user: { id: string; name: string };
+  /** Plain text. Never show it as HTML. */
+  text: string;
+  createdAt: string;
+}
+
+/** Sent to every live fan of the match, including the one who wrote it. */
+export interface ChatEvent {
+  type: 'chat';
+  message: ChatMessage;
+}
+
 /** Sent after an over is scored. */
 export interface LeaderboardMessage {
   type: 'leaderboard';
@@ -77,4 +94,9 @@ export interface LeaderboardMessage {
   leaderboard: LeaderboardEntry[];
 }
 
-export type ServerMessage = BallMessage | HistoryMessage | PongMessage | LeaderboardMessage;
+export type ServerMessage =
+  | BallMessage
+  | HistoryMessage
+  | PongMessage
+  | ChatEvent
+  | LeaderboardMessage;

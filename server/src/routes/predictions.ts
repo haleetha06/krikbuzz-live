@@ -1,4 +1,4 @@
-import { Router } from 'express';
+import { Router, type RequestHandler } from 'express';
 import { z } from 'zod';
 import type {
   LeaderboardResponse,
@@ -6,10 +6,8 @@ import type {
   PredictionsResponse,
 } from '../../../shared/api.ts';
 import { BUCKETS } from '../../../shared/predictions.ts';
-import { currentUser, requireUser } from '../auth/middleware.ts';
-import type { Tokens } from '../auth/tokens.ts';
+import { currentUser } from '../auth/middleware.ts';
 import type { PredictionStore } from '../db/predictions.ts';
-import type { UserStore } from '../db/users.ts';
 import { HttpError } from '../httpError.ts';
 import type { LiveLeaderboard } from '../realtime/liveLeaderboard.ts';
 import { validate } from '../validate.ts';
@@ -21,17 +19,15 @@ const predictionSchema = z.object({
 });
 
 interface PredictionRoutesOptions {
-  users: UserStore;
-  tokens: Tokens;
+  loggedIn: RequestHandler;
   predictions: PredictionStore;
   /** One for each match, by match id. */
   leaderboards: Map<string, LiveLeaderboard>;
 }
 
 export function predictionRoutes(options: PredictionRoutesOptions): Router {
-  const { users, tokens, predictions, leaderboards } = options;
+  const { loggedIn, predictions, leaderboards } = options;
   const router = Router();
-  const loggedIn = requireUser(users, tokens);
 
   // Every fan can ask for this at once, so it comes from memory.
   router.get('/:id/leaderboard', (req, res) => {
