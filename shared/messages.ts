@@ -1,0 +1,69 @@
+// The shapes that the server sends and the app (and tests) receive.
+
+export type ExtraType = 'wide' | 'no-ball' | 'bye' | 'leg-bye';
+export type WicketKind = 'bowled' | 'caught' | 'lbw' | 'run out' | 'stumped';
+
+export interface Score {
+  runs: number;
+  wickets: number;
+  /** Cricket notation: "3.2" is 3 full overs and 2 legal balls. */
+  overs: string;
+  runRate: number;
+}
+
+/** What happened on one delivery, before it is placed in a live match. */
+export interface Delivery {
+  innings: 1 | 2;
+  battingTeam: string;
+  bowlingTeam: string;
+  /** Starts at 1. Predictions use the same number. */
+  over: number;
+  /** 1 to 6. A wide or no-ball does not use up the number. */
+  ball: number;
+  batter: string;
+  nonStriker: string;
+  bowler: string;
+  /** Runs off the bat. */
+  runs: number;
+  /** Runs not off the bat: wides, no-balls, byes and leg-byes. */
+  extras: number;
+  extraType: ExtraType | null;
+  isLegal: boolean;
+  isWicket: boolean;
+  wicket: { kind: WicketKind; player: string; fielder: string | null } | null;
+  /** The score after this delivery. */
+  score: Score;
+  /** Runs needed to win, set in the second innings only. */
+  target: number | null;
+}
+
+export interface BallMessage extends Delivery {
+  type: 'ball';
+  /** Goes up by 1 for every ball of a match id and never resets. */
+  seq: number;
+  matchId: string;
+  /** How many matches the demo has started, counting from 1. */
+  run: number;
+  /** When the ball was bowled, by the server's clock, just before it was saved. */
+  ts: string;
+}
+
+/** Sent once when a fan connects, before any ball. */
+export interface HistoryMessage {
+  type: 'history';
+  matchId: string;
+  /** The newest seq at the moment of connecting. */
+  lastSeq: number;
+  /** The oldest seq that will be replayed, or null when nothing was missed. */
+  firstSeq: number | null;
+  /** True when some requested balls were too old to replay. */
+  truncated: boolean;
+}
+
+/** The answer to a client's {"type":"ping"}. Used to compare clocks. */
+export interface PongMessage {
+  type: 'pong';
+  serverTime: number;
+}
+
+export type ServerMessage = BallMessage | HistoryMessage | PongMessage;
