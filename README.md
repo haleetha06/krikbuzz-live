@@ -62,3 +62,14 @@ LIVE_URL=https://example.com npm run test:clients     # tests a live link
 ```
 
 In PowerShell, set the address first with `$env:LIVE_URL = 'https://example.com'`.
+
+## Put it online
+
+`render.yaml` describes the free Render service. Render asks for two values, which are kept there and never in this repo:
+
+| Value | Where to get it on Supabase |
+| --- | --- |
+| `DATABASE_URL` | **Connect > Session pooler**. It ends in port `5432`. |
+| `DATABASE_CA_CERT` | **Database Settings > SSL Configuration**. Download the certificate, open it in a text editor, and copy everything, including the `BEGIN` and `END` lines. |
+
+The server refuses to start with a database on another machine unless it has the certificate. It makes the connection encrypted and proves the database is the real one.
