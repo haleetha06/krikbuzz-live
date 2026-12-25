@@ -17,9 +17,12 @@
     "dev:web": "vite web",
     "build": "vite build web",
     "migrate": "node --env-file-if-exists=.env server/src/db/migrate.ts",
-    "test:clients": "node --env-file-if-exists=.env tests/load/clients.ts"
+    "test:clients": "node --env-file-if-exists=.env tests/load/clients.ts",
+    "test:screens": "playwright test"
   },
   "dependencies": {
+    "@fontsource/khand": "^6.0.0",
+    "@radix-ui/react-tabs": "^1.2.6",
     "compression": "^1.8.2",
     "express": "^5.3.0",
     "express-rate-limit": "^8.7.6",
@@ -27,11 +30,14 @@
     "pg": "^8.23.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
+    "sonner": "^2.0.8",
     "ws": "^8.23.4",
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@axe-core/playwright": "4.14.1",
     "@eslint/js": "^10.0.1",
+    "@playwright/test": "1.63.0",
     "@types/compression": "^1.8.1",
     "@types/express": "^5.0.6",
     "@types/jsonwebtoken": "^9.0.10",
