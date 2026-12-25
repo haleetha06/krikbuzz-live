@@ -1,4 +1,5 @@
 // The shapes that the server sends and the app (and tests) receive.
+import type { LeaderboardEntry } from './api.ts';
 
 export type ExtraType = 'wide' | 'no-ball' | 'bye' | 'leg-bye';
 export type WicketKind = 'bowled' | 'caught' | 'lbw' | 'run out' | 'stumped';
@@ -66,4 +67,14 @@ export interface PongMessage {
   serverTime: number;
 }
 
-export type ServerMessage = BallMessage | HistoryMessage | PongMessage;
+/** Sent after an over is scored. */
+export interface LeaderboardMessage {
+  type: 'leaderboard';
+  matchId: string;
+  /** The ball that ended the over. */
+  ballSeq: number;
+  /** The best 50 fans. GET /api/matches/:id/leaderboard has everyone. */
+  leaderboard: LeaderboardEntry[];
+}
+
+export type ServerMessage = BallMessage | HistoryMessage | PongMessage | LeaderboardMessage;
