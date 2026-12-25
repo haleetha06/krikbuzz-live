@@ -1,6 +1,7 @@
 // Puts the parts together: database, match loop, WebSocket hub and API.
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
+import { setTimeout as wait } from 'node:timers/promises';
 import type pg from 'pg';
 import { createApp } from './app.ts';
 import { BallStore } from './db/balls.ts';
@@ -31,6 +32,9 @@ export async function startServer(options: {
   const stopLoops = [...hubs.values()].map((hub) =>
     startMatchLoop({ pool, store, hub, ballIntervalMs }),
   );
+
+  // With a new database, wait for the first ball, so nobody ever sees an empty match list.
+  for (const hub of hubs.values()) while (!hub.recent.newest) await wait(50);
 
   await new Promise<void>((resolve, reject) => {
     server.once('error', reject);

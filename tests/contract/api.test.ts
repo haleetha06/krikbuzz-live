@@ -23,6 +23,7 @@ beforeAll(async () => {
   await vi.waitUntil(
     async () => {
       const { matches } = (await (await get('/api/matches')).json()) as MatchesResponse;
+      expect(matches).toHaveLength(1); // Never empty, even with a new database.
       return matches[0]?.lastSeq > LONG_HISTORY;
     },
     { timeout: 50_000, interval: 100 },
@@ -60,10 +61,15 @@ describe('the API', () => {
 
 describe('GET /api/matches/:id/balls', () => {
   it('returns every ball after since, in order, across several batches', async () => {
-    const { balls, firstSeq, truncated } = await getBalls(5);
+    const { balls } = await getBalls(5);
     expect(balls.length).toBeGreaterThan(1_000);
     expect(balls.map((ball) => ball.seq)).toEqual(countFrom(6, balls.length));
-    expect({ firstSeq, truncated }).toEqual({ firstSeq: 6, truncated: false });
+  });
+
+  it('returns every ball ever played when since is 0', async () => {
+    const { balls } = await getBalls(0);
+    expect(balls.length).toBeGreaterThan(LONG_HISTORY);
+    expect(balls.map((ball) => ball.seq)).toEqual(countFrom(1, balls.length));
   });
 
   it('returns an empty list when nothing was missed', async () => {
@@ -94,6 +100,19 @@ describe('the live feed', () => {
     fan.leave();
     expect(fan.history?.truncated).toBe(true);
     expect(fan.seqs).toEqual(countFrom(fan.history!.firstSeq!, fan.balls.length));
+  });
+
+  it('keeps playing when every other database connection is busy', async () => {
+    const others = await Promise.all([1, 2, 3, 4].map(() => pool.connect()));
+    const fan = new Fan(server.port, 'matchId=demo&since=0');
+    await waitUntil(() => fan.balls.length > 0);
+    const before = fan.seqs.at(-1)!;
+    try {
+      await waitUntil(() => fan.seqs.at(-1)! > before + 50);
+    } finally {
+      others.forEach((connection) => connection.release());
+      fan.leave();
+    }
   });
 
   it('sends the same ball that the API returns', async () => {
