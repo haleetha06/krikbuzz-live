@@ -3,6 +3,7 @@ import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { setTimeout as wait } from 'node:timers/promises';
 import type pg from 'pg';
+import type { Gemini } from './ai/gemini.ts';
 import { createApp } from './app.ts';
 import { Tokens } from './auth/tokens.ts';
 import { BallStore } from './db/balls.ts';
@@ -22,8 +23,10 @@ export async function startServer(options: {
   port: number;
   ballIntervalMs: number;
   jwtSecret: string;
+  /** Left out when there is no key. Everything must work without it. */
+  gemini?: Gemini;
 }): Promise<RunningServer> {
-  const { pool, port, ballIntervalMs, jwtSecret } = options;
+  const { pool, port, ballIntervalMs, jwtSecret, gemini } = options;
   const store = new BallStore(pool, await loadScripts(pool));
 
   const users = new UserStore(pool);
@@ -35,7 +38,7 @@ export async function startServer(options: {
   for (const hub of hubs.values()) await hub.catchUpWithDatabase();
 
   const server = createServer(
-    createApp({ pool, store, hubs, users, tokens: new Tokens(jwtSecret) }),
+    createApp({ pool, store, hubs, users, tokens: new Tokens(jwtSecret), gemini }),
   );
   const sockets = attachSocketServer(server, hubs);
   const stopLoops = [...hubs.values()].map((hub) =>
