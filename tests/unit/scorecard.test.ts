@@ -9,6 +9,7 @@ import {
   missedSummary,
   momentOf,
   nextOnStrike,
+  sceneOf,
   situation,
 } from '../../web/src/match/scorecard.ts';
 
@@ -30,7 +31,7 @@ const noBallFour = ball({ runs: 4, extras: 1, extraType: 'no-ball', isLegal: fal
 const legBye = ball({ extras: 1, extraType: 'leg-bye' });
 const four = ball({ runs: 4 });
 
-function out(kind: 'bowled' | 'run out') {
+function out(kind: 'bowled' | 'run out' | 'caught' | 'lbw') {
   return ball({ isWicket: true, wicket: { kind, player: 'Asha', fielder: null } });
 }
 
@@ -99,4 +100,14 @@ it('groups balls into overs, and keeps the same over of two matches apart', () =
 
 it('names only the big moments', () => {
   expect([ball(), four, ball({ runs: 6 }), out('bowled')].map(momentOf)).toEqual([null, 'Four', 'Six', 'Wicket']);
+});
+
+it('picks an animation that fits the ball', () => {
+  expect([ball(), ball({ runs: 2 }), four, noBallFour, ball({ runs: 6 })].map(sceneOf)).toEqual(
+    ['stopped', 'hit', 'four', 'four', 'six'],
+  );
+  expect([wide, legBye].map(sceneOf)).toEqual(['past', 'past']);
+  expect([out('bowled'), out('run out'), out('caught'), out('lbw')].map(sceneOf)).toEqual(
+    ['broken', 'broken', 'caught', 'stopped'],
+  );
 });

@@ -143,6 +143,21 @@ export function momentOf(ball: Delivery): string | null {
   return ball.runs === 4 ? 'Four' : null;
 }
 
+export type Scene = 'six' | 'four' | 'hit' | 'caught' | 'broken' | 'past' | 'stopped';
+
+/** Which little animation fits the ball. */
+export function sceneOf(ball: Delivery): Scene {
+  if (ball.wicket?.kind === 'caught') return 'caught';
+  if (ball.wicket?.kind === 'lbw') return 'stopped';
+  // Every other way to get out breaks the stumps.
+  if (ball.wicket) return 'broken';
+  if (ball.runs === 6) return 'six';
+  if (ball.runs === 4) return 'four';
+  if (ball.runs > 0) return 'hit';
+  // A wide, a bye or a leg-bye goes past the bat.
+  return ball.extras > 0 && ball.extraType !== 'no-ball' ? 'past' : 'stopped';
+}
+
 /** The score as a person would say it, for screen readers. */
 export function scoreSentence(ball: Delivery): string {
   const { runs, wickets, overs } = ball.score;

@@ -259,6 +259,7 @@ main {
 }
 
 .score {
+  position: relative;
   display: grid;
   justify-items: center;
   text-align: center;
@@ -389,6 +390,280 @@ main {
   color: #fff;
   background: var(--wicket);
   border-color: var(--wicket);
+}
+
+/*
+  The newest ball, acted out behind the score. Each rule holds the end of the movement, and the
+  animation plays up to it, so nothing is lost when a phone asks for less motion.
+*/
+.scene {
+  position: absolute;
+  bottom: 0;
+  z-index: -1;
+  width: 100%;
+  max-width: 30rem;
+  overflow: visible;
+}
+
+.batter,
+.stumps {
+  fill: none;
+  stroke: #87928b;
+  stroke-width: 6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.batter circle,
+.batter .helmet {
+  fill: #87928b;
+  stroke-width: 2;
+}
+
+.batter .back {
+  stroke-width: 10;
+}
+
+.stumps {
+  stroke: var(--ink);
+  stroke-width: 2.5;
+}
+
+.stumps path {
+  transform-origin: 322px 124px;
+}
+
+.bat {
+  stroke: var(--ink);
+  transform-origin: 274px 94px;
+  animation: block 0.5s ease-out backwards;
+}
+
+:is(.six, .four, .hit, .caught, .broken) .bat {
+  animation: swing 0.8s linear backwards;
+}
+
+.bowled-ball {
+  fill: #fff;
+  animation: bowl 0.4s linear backwards;
+}
+
+/* The ball is out of sight, except while it moves. */
+.white-ball {
+  opacity: 0;
+  animation: stop 0.5s 0.4s ease-out backwards;
+}
+
+.six .white-ball {
+  animation: six 0.9s 0.4s ease-out backwards;
+}
+
+.four .white-ball {
+  animation: four 0.8s 0.4s ease-out backwards;
+}
+
+.hit .white-ball {
+  animation: hit 0.7s 0.4s ease-out backwards;
+}
+
+.caught .white-ball {
+  animation: caught 0.9s 0.4s linear backwards;
+}
+
+.broken .white-ball {
+  animation: beat 0.5s 0.4s linear backwards;
+}
+
+.past .white-ball {
+  animation: past 0.4s 0.4s linear backwards;
+}
+
+/* The tail does the same a moment later. */
+.scene .tail-1 {
+  animation-delay: 0.43s;
+}
+
+.scene .tail-2 {
+  animation-delay: 0.46s;
+}
+
+/* The stumps light up red when they are broken, like the ones on television. */
+.broken .stumps {
+  stroke: var(--light);
+}
+
+.broken .stumps path {
+  animation: from-rest 0.4s 0.5s ease-out backwards;
+}
+
+.broken .stumps :nth-child(1) {
+  transform: rotate(-8deg);
+}
+
+.broken .stumps :nth-child(2) {
+  transform: rotate(28deg);
+}
+
+.broken .stumps :nth-child(3) {
+  transform: rotate(14deg);
+}
+
+/* The bails spin away around their own middle. */
+.broken .stumps .bail {
+  transform-box: fill-box;
+  transform-origin: center;
+  opacity: 0;
+  transform: translate(8px, -46px) rotate(200deg);
+  animation-duration: 0.8s;
+}
+
+.broken .stumps .bail:last-child {
+  transform: translate(26px, -34px) rotate(-160deg);
+}
+
+@keyframes bowl {
+  from {
+    transform: translate(-240px, -58px);
+  }
+  65% {
+    transform: translate(-58px, 11px);
+  }
+}
+
+@keyframes swing {
+  from,
+  35% {
+    transform: rotate(-95deg);
+  }
+  70% {
+    transform: rotate(125deg);
+  }
+}
+
+@keyframes block {
+  from {
+    transform: rotate(-40deg);
+  }
+}
+
+@keyframes stop {
+  from {
+    opacity: 1;
+  }
+  60%,
+  to {
+    opacity: 1;
+    transform: translate(-9px, 11px);
+  }
+}
+
+@keyframes six {
+  from,
+  70% {
+    opacity: 1;
+  }
+  to {
+    transform: translate(-190px, -175px);
+  }
+}
+
+@keyframes four {
+  from {
+    opacity: 1;
+  }
+  12% {
+    transform: translate(-24px, 11px);
+  }
+  80% {
+    opacity: 1;
+  }
+  to {
+    transform: translate(-290px, 11px);
+  }
+}
+
+@keyframes hit {
+  from,
+  70% {
+    opacity: 1;
+  }
+  20% {
+    transform: translate(-20px, 11px);
+  }
+  to {
+    transform: translate(-120px, 11px);
+  }
+}
+
+@keyframes caught {
+  from {
+    opacity: 1;
+    animation-timing-function: ease-out;
+  }
+  45% {
+    opacity: 1;
+    transform: translate(-100px, -95px);
+    animation-timing-function: ease-in;
+  }
+  to {
+    opacity: 1;
+    transform: translate(-205px, -20px);
+  }
+}
+
+@keyframes beat {
+  from {
+    opacity: 1;
+  }
+  20% {
+    opacity: 1;
+    transform: translate(56px, -8px);
+  }
+  to {
+    transform: translate(70px, 8px);
+  }
+}
+
+@keyframes past {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 1;
+    transform: translate(76px, -18px);
+  }
+}
+
+@keyframes from-rest {
+  from {
+    stroke: var(--ink);
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* Phones flashing in the crowd */
+.flash {
+  fill: #fff;
+  opacity: 0;
+}
+
+.board[data-moment] .flash {
+  animation: flash 0.5s 0.5s 2;
+}
+
+.board[data-moment] .flash:nth-of-type(even) {
+  animation-delay: 0.7s;
+}
+
+.board[data-moment] .flash:nth-of-type(3n) {
+  animation-delay: 0.9s;
+}
+
+@keyframes flash {
+  50% {
+    opacity: 1;
+  }
 }
 
 /* The lit board around the boundary */

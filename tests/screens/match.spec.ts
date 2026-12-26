@@ -26,6 +26,12 @@ test('the whole scoreboard and the newest ball fit on a small phone', async ({ p
   expect(sideways).toBe(0);
 });
 
+test('nothing moves when the phone asks for less motion', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await expect(page.locator('.scene')).toBeVisible();
+  expect(await page.evaluate(() => document.getAnimations().length)).toBe(0);
+});
+
 test('a phone that loses its network shows every ball it missed', async ({ page }) => {
   // Playwright cannot cut an open WebSocket, so this one passes through the test.
   let isOffline = false;

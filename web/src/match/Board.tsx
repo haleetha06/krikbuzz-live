@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { BallMessage } from '../../../shared/messages.ts';
 import { BallMarker } from './BallMarker.tsx';
+import { BallScene } from './BallScene.tsx';
 import { BoundaryBoard } from './BoundaryBoard.tsx';
 import {
   battersInOrder,
@@ -33,6 +34,7 @@ export function Board({ ball, balls, isLost }: Props) {
       {ball && <p className="sr-only">{scoreSentence(ball)}</p>}
 
       <div className="score" aria-hidden="true">
+        {ball && <BallScene ball={ball} />}
         <p className="team">{ball?.battingTeam ?? 'Loading the match…'}</p>
         {/* A new key plays the pop again, even for two boundaries in a row. */}
         <p key={moment ? ball?.seq : 'still'} className="total">

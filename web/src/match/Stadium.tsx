@@ -10,6 +10,8 @@ export function Stadium() {
 
 const LAMP_ROWS = [0, 1, 2];
 const LAMP_COLUMNS = [0, 1, 2, 3];
+/** Where phones flash in the crowd at a big moment. */
+const FLASHES = [[14, 92], [34, 100], [58, 98], [76, 112], [98, 116], [44, 116]];
 
 /** The left side. The style sheet mirrors the second one. */
 function Side() {
@@ -33,6 +35,9 @@ function Side() {
       {/* The stand curves away towards the middle of the ground. */}
       <path className="stand" d="M0 78 Q90 92 200 146 L200 160 L0 160 Z" />
       <path className="crowd" d="M0 84 Q90 98 200 150 L200 160 L0 160 Z" fill="url(#crowd)" />
+      {FLASHES.map(([x, y]) => (
+        <circle key={x} className="flash" cx={x} cy={y} r="1.8" />
+      ))}
       <path className="roof" d="M0 78 Q90 92 200 146" />
     </svg>
   );
