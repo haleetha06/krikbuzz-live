@@ -47,7 +47,11 @@ export class BallStore {
   }
 
   /** Every ball so far of the simulated match that is being played now. */
-  async currentMatch(matchId: string): Promise<BallMessage[]> {
+  currentMatch(matchId: string): Promise<BallMessage[]> {
+    return this.inTurn(() => this.readCurrentMatch(matchId));
+  }
+
+  private async readCurrentMatch(matchId: string): Promise<BallMessage[]> {
     const { rows } = await this.pool.query<{ last_seq: string; ball_no: number }>(
       'SELECT last_seq, ball_no FROM matches WHERE id = $1',
       [matchId],
@@ -57,12 +61,17 @@ export class BallStore {
     return this.read(matchId, Number(lastSeq) - played, played);
   }
 
-  /**
-   * Up to `limit` balls after `since`, oldest first. Reads take turns, so however many fans
-   * are catching up, they use one database connection between them.
-   */
+  /** Up to `limit` balls after `since`, oldest first. */
   after(matchId: string, since: number, limit: number): Promise<BallMessage[]> {
-    const result = this.lastRead.then(() => this.read(matchId, since, limit));
+    return this.inTurn(() => this.read(matchId, since, limit));
+  }
+
+  /**
+   * Reads take turns, so however many fans are catching up or asking questions, they use one
+   * database connection between them. The others stay free for predictions and chat.
+   */
+  private inTurn<T>(read: () => Promise<T>): Promise<T> {
+    const result = this.lastRead.then(read);
     this.lastRead = result.catch(() => undefined); // One failed read must not block the next.
     return result;
   }
