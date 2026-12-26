@@ -1,12 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
-import { toast } from 'sonner';
 import type { BallMessage } from '../../../shared/messages.ts';
 import { endsOver } from '../../../shared/predictions.ts';
 import { markerFor, momentOf, scoreSentence } from './scorecard.ts';
 
 /**
- * Shows a short message for a wicket. Returns text for screen readers to read out after a
- * boundary or an over. Reading out every ball would never let them finish.
+ * Returns text for screen readers to read out after a boundary, a wicket or an over. Everyone
+ * else sees these on the lit board. Reading out every ball would never let them finish.
  */
 export function useAlerts(lastBall: BallMessage | null): string {
   const [spoken, setSpoken] = useState('');
@@ -19,13 +18,10 @@ export function useAlerts(lastBall: BallMessage | null): string {
     previousSeq.current = lastBall.seq;
     if (!isNew) return;
 
-    const { score, wicket } = lastBall;
-    if (wicket) {
-      toast(`Wicket! ${wicket.player} is out`, {
-        description: `${lastBall.battingTeam} ${score.runs}/${score.wickets}`,
-      });
-    } else if (endsOver(lastBall) || momentOf(lastBall)) {
-      setSpoken(`${markerFor(lastBall).label}. ${scoreSentence(lastBall)}`);
+    if (endsOver(lastBall) || momentOf(lastBall)) {
+      const { wicket } = lastBall;
+      const what = wicket ? `Wicket! ${wicket.player} is out` : markerFor(lastBall).label;
+      setSpoken(`${what}. ${scoreSentence(lastBall)}`);
     }
   }, [lastBall]);
 
