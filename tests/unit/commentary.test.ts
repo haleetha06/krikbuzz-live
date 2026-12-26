@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { Delivery } from '../../shared/messages.ts';
 import { CommentaryBook } from '../../server/src/ai/commentary.ts';
-import { factsFor } from '../../server/src/ai/commentaryWriter.ts';
-import { problemWith } from '../../server/src/ai/lineCheck.ts';
+import { clumsiness, factsFor, WORDINGS } from '../../server/src/ai/commentaryPrompt.ts';
+import { problemWith, type Event } from '../../server/src/ai/lineCheck.ts';
 import { templateLine } from '../../server/src/ai/templates.ts';
 import { generateMatch } from '../../server/src/sim/generator.ts';
 
@@ -19,6 +19,10 @@ const caught = ball({
   isWicket: true,
   wicket: { kind: 'caught', player: 'Kabir Nadi', fielder: 'Neel Samudra' },
 });
+
+/** A plain, true line for any ball. */
+const lineFor = (each: Delivery) =>
+  `${each.batter}: ${factsFor(each, 0).say.map((words) => words.split(' or ')[0]).join(' and ')}.`;
 
 describe('the check on AI commentary', () => {
   it('lets a line through when it only says what happened', () => {
@@ -89,12 +93,58 @@ describe('the commentary book', () => {
     book.offer(first, 'bad');
     book.offer(first, 'bad');
     expect(book.nextToWrite({ run: 1, ballNo: 0 }, 1)[0].ballNo).toBe(2);
-    expect(book.progress()).toBe(`0 of ${total} balls have an AI line, 1 keep their template line`);
+    expect(book.progress()).toBe(`0 of ${total} balls have a new AI line, 0 have an older one, ${total} have a template line, and 1 will not be asked for again`);
   });
 
-  it('gives the AI no score, so it cannot misquote one', () => {
+  it('keeps an older AI line in use until a better one replaces it', () => {
+    const book = new CommentaryBook(scripts);
+    const [next] = book.nextToWrite({ run: 1, ballNo: 0 }, 1);
+    const older = lineFor(next.ball);
+    expect(book.offer(next, older, 1)).toBeNull();
+    expect(book.lineFor(next)).toEqual({ text: older, source: 'ai' });
+
+    expect(book.nextToWrite({ run: 1, ballNo: 0 }, 1)[0].ballNo).toBe(next.ballNo);
+    expect(book.offer(next, 'Kohli hits 100!')).not.toBeNull();
+    expect(book.lineFor(next).text).toBe(older);
+
+    expect(book.offer(next, `And ${older}`)).toBeNull();
+    expect(book.lineFor(next).text).toBe(`And ${older}`);
+    expect(book.nextToWrite({ run: 1, ballNo: 0 }, 1)[0].ballNo).not.toBe(next.ballNo);
+  });
+});
+
+describe('what the AI is told', () => {
+  it('gets no score, so it cannot misquote one', () => {
     expect(factsFor(caught, 3)).toEqual({
-      id: 3, batter: 'Kabir Nadi', bowler: 'Parth Dori', fielder: 'Neel Samudra', event: 'caught',
+      id: 3, batter: 'Kabir Nadi', bowler: 'Parth Dori', fielder: 'Neel Samudra',
+      event: 'the batter is caught by the fielder', say: ['caught'], openWith: 'what happened',
     });
+  });
+
+  it('gets examples that pass our own checks, for everything that can happen', () => {
+    const players = { batter: 'Ravi Rao', bowler: 'Omar Sen' };
+    const extras: Event[] = ['wide', 'no-ball', 'bye', 'leg-bye'];
+    const runs: Partial<Record<Event, number>> = {
+      'no run': 0, 'one run': 1, 'two runs': 2, 'three runs': 3, 'four runs': 4, 'six runs': 6,
+    };
+    for (const [event, { example, say }] of Object.entries(WORDINGS) as [Event, (typeof WORDINGS)[Event]][]) {
+      const isExtra = extras.includes(event);
+      const facts = isExtra
+        ? { extras: 1, extraType: event as Delivery['extraType'] }
+        : event in runs
+          ? { runs: runs[event] }
+          : { isWicket: true, wicket: { kind: event, player: 'Ravi Rao', fielder: 'Leo Das' } as Delivery['wicket'] };
+      const delivery = ball({ ...players, ...facts });
+      expect([event, problemWith(example, delivery), clumsiness(example)]).toEqual([event, null, null]);
+      for (const words of say) expect(problemWith(`It is ${words} for Rao.`, delivery)).toBeNull();
+      // The players are made up, so an example that is copied word for word is refused.
+      expect(problemWith(example, { ...delivery, batter: 'Kabir Nadi', bowler: 'Parth Dori' })).not.toBeNull();
+    }
+  });
+
+  it('refuses the clumsy lines that the first version wrote', () => {
+    expect(clumsiness('Rafiq Jahaaz plays a no run.')).not.toBeNull();
+    expect(clumsiness('Shiv Langar runs one run.')).not.toBeNull();
+    expect(clumsiness('Dot ball! Dori keeps Nadi waiting.')).toBeNull();
   });
 });

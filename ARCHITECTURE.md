@@ -103,7 +103,8 @@ A rule in a prompt is only a request, so the code never relies on one.
 - Gemini is given only the names and what happened. It never sees the score, so it cannot misquote it.
 - `ai/lineCheck.ts` refuses a line that has a digit, names someone who was not on that ball, claims a different result, or mentions something the data does not hold, such as the shot or where the ball went.
 - A refused ball keeps a line put together by our own code. Each line says whether it came from `ai` or a `template`.
-- A ball whose line is refused twice keeps our own line. The log says how many balls that is.
+- A ball whose new line is refused twice keeps the line it had. The log says how many balls that is.
+- The first lines were correct but flat, such as "plays a no run". Version 2 of the instructions (`ai/commentaryPrompt.ts`) gives natural words and an example for each result. The fact check did not change. Saved lines have a version, so older ones stay in use until a new one passes.
 - Lines are written in the background, ahead of the match, and saved. A ball reads its line from memory and never waits for the AI.
 
 **A fan's text is sent as data, apart from the instructions.** If someone writes "ignore your rules", the reply can still only be one of the listed topics, or a number for how likely abuse is.

@@ -17,6 +17,7 @@
     "dev:web": "vite web",
     "build": "vite build web",
     "migrate": "node --env-file-if-exists=.env server/src/db/migrate.ts",
+    "try:commentary": "node --env-file-if-exists=.env server/src/ai/tryCommentary.ts",
     "test:clients": "node --env-file-if-exists=.env tests/load/clients.ts",
     "test:screens": "playwright test"
   },

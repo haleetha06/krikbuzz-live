@@ -2,7 +2,7 @@
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { AskResponse, BallsResponse, MatchesResponse } from '../../shared/api.ts';
-import { factsFor } from '../../server/src/ai/commentaryWriter.ts';
+import { factsFor } from '../../server/src/ai/commentaryPrompt.ts';
 import { Gemini, GeminiError } from '../../server/src/ai/gemini.ts';
 import { createPool } from '../../server/src/db/pool.ts';
 import { startServer, type RunningServer } from '../../server/src/server.ts';
@@ -10,6 +10,7 @@ import { Fan } from './fan.ts';
 
 const pool = createPool();
 const settings = { pool, port: 0, ballIntervalMs: 20, jwtSecret: 'only-for-tests-not-a-real-secret-0000' };
+const gemini = new Gemini('test-key', vi.fn());
 let server: RunningServer;
 let token: string;
 
@@ -33,21 +34,19 @@ async function writeLines({ input }: { input: string }) {
   timesAsked += 1;
   await aiIsAwake;
   const facts = JSON.parse(input) as ReturnType<typeof factsFor>[];
-  const words = { 'no run': 'no run', 'one run': 'a single', bye: 'a bye', 'leg-bye': 'a leg-bye' };
   return {
-    lines: facts.map(({ id, batter, event }) => ({
+    lines: facts.map(({ id, batter, say }) => ({
       id,
       line:
         id % 3 === 2
           ? `${batter} races to 99!`
-          : `It is ${event.split(' and ').map((each) => words[each as keyof typeof words] ?? each).join(' and ')} for ${batter}.`,
+          : `It is ${say.map((words) => words.split(' or ')[0]).join(' and ')} for ${batter}.`,
     })),
   };
 }
 
 beforeAll(async () => {
   await pool.query('DELETE FROM commentary');
-  const gemini = new Gemini('test-key', vi.fn());
   gemini.write = writeLines as unknown as Gemini['write'];
   gemini.choose = vi.fn().mockRejectedValue(new GeminiError('no quota'));
   vi.spyOn(console, 'log').mockImplementation(() => undefined);
@@ -95,6 +94,23 @@ describe('commentary', () => {
     server = await startServer(settings);
     const { balls } = (await (await fetch(url('/matches/demo/balls?since=0'))).json()) as BallsResponse;
     expect(new Set(balls.map((ball) => ball.commentary.source))).toContain('ai');
+  });
+
+  it('replaces lines from older instructions, and shows them until then', async () => {
+    await server.stop();
+    await pool.query(`UPDATE commentary SET version = 1, line = 'And ' || line`);
+    const linesOf = async (version: number) =>
+      (await pool.query('SELECT line FROM commentary WHERE version = $1', [version])).rows.length;
+    const older = await linesOf(1);
+
+    server = await startServer(settings); // No AI yet, so nothing is replaced.
+    const { balls } = (await (await fetch(url('/matches/demo/balls?since=0'))).json()) as BallsResponse;
+    expect(balls.some(({ commentary }) => commentary.text.startsWith('And It is'))).toBe(true);
+
+    await server.stop();
+    server = await startServer({ ...settings, gemini, commentaryPauseMs: 1 });
+    await vi.waitUntil(async () => (await linesOf(1)) < older, { timeout: 4_000 });
+    expect(await linesOf(2)).toBeGreaterThan(0);
   });
 });
 

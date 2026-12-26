@@ -43,7 +43,7 @@ const NOT_IN_THE_DATA = [
 ];
 
 /** Words that may start with a capital because they start a sentence. Every other one is a name. */
-const SENTENCE_STARTS = new Set(
+export const SENTENCE_STARTS = new Set(
   `a an the and but it its that this there no nothing just only off for from with as what
    out four six one two three single dot wide no-ball bye leg-bye boundary maximum bowled
    caught stumped lbw run gone wicket quiet tidy good great`.split(/\s+/),
