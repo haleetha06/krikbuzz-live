@@ -9,6 +9,8 @@ async function openOnce(page: Page) {
 }
 
 test('with no network, the app opens on the last scorecard and says it is old', async ({ page, context }) => {
+  // Text that is still fading in would fail the contrast check.
+  await page.emulateMedia({ reducedMotion: 'reduce' });
   await openOnce(page);
   await context.setOffline(true);
   await page.reload();
@@ -30,7 +32,7 @@ test('with no network, the app opens on the last scorecard and says it is old', 
     await expect(page.getByText(/^Loading/)).toHaveCount(0);
     await expect(notice).toBeVisible();
     const { violations } = await new AxeBuilder({ page }).analyze();
-    expect(violations.map(({ id }) => [name, id])).toEqual([]);
+    expect(violations.map(({ id, nodes }) => [name, id, nodes[0].html])).toEqual([]);
   }
 
   // The live match comes back without the fan doing anything.

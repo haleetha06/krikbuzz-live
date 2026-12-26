@@ -980,6 +980,7 @@ main {
 }
 
 .composer small {
+  width: 100%;
   color: var(--ink-soft);
 }
 
@@ -1124,16 +1125,25 @@ input::placeholder {
   .players,
   .latest,
   .boundary-board,
-  .tabs,
   .composer small {
     display: none;
   }
 }
 
-/* A laptop: the ground across the top, then the feed on the left and one tab on the right. */
-@media (min-width: 60rem) {
+/* The tabs go too, except on a phone held sideways, which is just as short but wider. */
+@media (max-height: 30rem) and (max-width: 30rem) {
+  .tabs {
+    display: none;
+  }
+}
+
+/*
+  A laptop, or half of its screen: the ground across the top, then the feed on the left and one
+  tab on the right. useIsWide.ts has the same width.
+*/
+@media (min-width: 48rem) {
   .screen {
-    --side: max(0.75rem, calc(50vw - 32rem));
+    --side: clamp(0.75rem, 2.5vw, 4rem);
   }
 
   header {
@@ -1142,19 +1152,19 @@ input::placeholder {
 
   main {
     display: grid;
-    grid-template: auto auto minmax(0, 1fr) / 1fr 1fr;
-    column-gap: 2rem;
+    grid-template: auto auto minmax(0, 1fr) / minmax(0, 1fr) minmax(0, 1fr);
+    column-gap: clamp(0.5rem, 1.5vw, 2rem);
   }
 
   .board {
     grid-column: 1 / -1;
-    grid-template-columns: 17rem 1fr 17rem;
+    grid-template-columns: minmax(0, 1fr) minmax(18rem, 1fr) minmax(0, 1fr);
     align-items: end;
     padding: 0 var(--side);
   }
 
   .stadium svg {
-    width: 20rem;
+    width: clamp(11rem, 15vw, 20rem);
   }
 
   .players {
@@ -1175,7 +1185,7 @@ input::placeholder {
   }
 
   .total {
-    font-size: 7rem;
+    font-size: clamp(5.5rem, 7.5vw, 7rem);
   }
 
   .latest {
@@ -1207,5 +1217,66 @@ input::placeholder {
   .panel {
     grid-area: 3 / 2;
     padding-right: var(--side);
+  }
+}
+
+/* Where there is room, keep the names and the last six balls clear of the floodlights. */
+@media (min-width: 75rem) {
+  .players {
+    padding-left: 8rem;
+  }
+
+  .latest {
+    padding-right: 8rem;
+  }
+}
+
+/* A big window: use all of it, with overs side by side in the feed and larger type. */
+@media (min-width: 90rem) {
+  main {
+    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  }
+
+  .players {
+    font-size: 1.125rem;
+    line-height: 1.75rem;
+  }
+
+  .players small {
+    font-size: 1rem;
+  }
+
+  .latest {
+    font-size: 1.125rem;
+  }
+
+  .latest .marker {
+    width: 2.75rem;
+    height: 2.75rem;
+    font-size: 1.5rem;
+  }
+
+  .total {
+    font-size: 8.5rem;
+  }
+
+  .team {
+    font-size: 2rem;
+  }
+
+  .overs {
+    font-size: 1rem;
+  }
+
+  .feed {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .buckets button {
+    min-height: 8rem;
+  }
+
+  .buckets b {
+    font-size: 3.5rem;
   }
 }
