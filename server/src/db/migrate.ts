@@ -34,7 +34,11 @@ try {
   const newFiles = files.filter((file) => !alreadyRun.has(file));
 
   for (const file of newFiles) {
-    await client.query(await readFile(path.join(MIGRATIONS_DIR, file), 'utf8'));
+    try {
+      await client.query(await readFile(path.join(MIGRATIONS_DIR, file), 'utf8'));
+    } catch (error) {
+      throw new Error(`${file} failed, so none of the new files were kept`, { cause: error });
+    }
     await client.query('INSERT INTO schema_migrations (name) VALUES ($1)', [file]);
   }
   await client.query('COMMIT');

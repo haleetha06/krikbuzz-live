@@ -158,10 +158,10 @@ describe('a flood of requests from one address', () => {
   it('is slowed down with 429, while the health check still answers', async () => {
     const url = `http://localhost:${server.port}/api`;
     // Another address, so the other tests are not slowed down.
-    const headers = { 'X-Forwarded-For': '203.0.113.9' };
+    const headers = { 'CF-Connecting-IP': '203.0.113.9' };
     let last = 0;
-    for (let sent = 0; sent < 1_300 && last !== 429; sent += 50) {
-      const batch = Array.from({ length: 50 }, () => fetch(`${url}/matches`, { headers }));
+    for (let sent = 0; sent < 6_300 && last !== 429; sent += 100) {
+      const batch = Array.from({ length: 100 }, () => fetch(`${url}/nope`, { headers }));
       last = Math.max(...(await Promise.all(batch)).map((response) => response.status));
     }
     expect(last).toBe(429);

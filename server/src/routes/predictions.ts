@@ -6,7 +6,8 @@ import type {
   PredictionsResponse,
 } from '../../../shared/api.ts';
 import { BUCKETS } from '../../../shared/predictions.ts';
-import { currentUser } from '../auth/middleware.ts';
+import { currentUser, userIdFrom } from '../auth/middleware.ts';
+import type { Tokens } from '../auth/tokens.ts';
 import type { PredictionStore } from '../db/predictions.ts';
 import { HttpError } from '../httpError.ts';
 import type { LiveLeaderboard } from '../realtime/liveLeaderboard.ts';
@@ -20,18 +21,20 @@ const predictionSchema = z.object({
 
 interface PredictionRoutesOptions {
   loggedIn: RequestHandler;
+  tokens: Tokens;
   predictions: PredictionStore;
   /** One for each match, by match id. */
   leaderboards: Map<string, LiveLeaderboard>;
 }
 
 export function predictionRoutes(options: PredictionRoutesOptions): Router {
-  const { loggedIn, predictions, leaderboards } = options;
+  const { loggedIn, tokens, predictions, leaderboards } = options;
   const router = Router();
 
-  // Every fan can ask for this at once, so it comes from memory.
+  // Every fan can ask for this at once, so it comes from memory. Guests can read it too.
   router.get('/:id/leaderboard', (req, res) => {
-    const body: LeaderboardResponse = { leaderboard: leaderboardOf(req.params.id).entries };
+    const leaderboard = leaderboardOf(req.params.id).topAnd(userIdFrom(req, tokens));
+    const body: LeaderboardResponse = { leaderboard };
     res.json(body);
   });
 
