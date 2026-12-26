@@ -120,6 +120,8 @@ test('the log-in window says what is wrong beside each field', async ({ page }) 
 });
 
 test('a failed load offers another try', async ({ page }) => {
+  // Without this, the scorecard saved by the first visit would show instead.
+  await page.addInitScript(() => localStorage.clear());
   await page.route('**/api/matches', (route) => route.abort());
   await page.reload();
   await expect(page.getByRole('alert')).toContainText('couldn’t load the match');

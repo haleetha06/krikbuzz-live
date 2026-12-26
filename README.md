@@ -30,7 +30,7 @@ While changing code, run `npm run dev:server` and `npm run dev:web` in two termi
 | `npm run test:unit` | Checks the cricket and prediction rules, the simulator and the replay logic |
 | `npm run test:contract` | Calls the API and the live feed and checks each answer (needs the database) |
 | `npm run test:clients` | Connects 50 fans and fails if any ball is missed, repeated, out of order or over 1 second late |
-| `npm run test:screens` | Opens the built app in a browser at phone size: layout, lost network, keyboard, accessibility (needs the database, `npm run build`, and once `npx playwright install chromium`) |
+| `npm run test:screens` | Opens the built app in a browser at phone size: layout, lost network, opening offline, keyboard, accessibility (needs the database, `npm run build`, and once `npx playwright install chromium`) |
 | `npm run build` | Builds the web app into `web/dist` |
 
 ## Folders
@@ -102,6 +102,7 @@ The AI is Google's Gemini, on its free tier. Without a `GEMINI_API_KEY` the app 
 - **Every ball is acted out** behind the score, by a small batter drawn in code: a six flies over the lights, a four runs along the grass, and the bails fly when the stumps are broken. The score and the feed change first and never wait for it. A new ball restarts the scene, so balls that arrive together don't queue up. Nothing moves if the phone asks for less motion.
 - **The score loads first**, then the last 300 balls, then the live connection. Predict, Leaders, Chat and Ask load when they are opened.
 - **Losing the network:** the last score stays, with "Reconnecting…" beside it. The app reconnects with the last `seq` it has. The server sends every missed ball, and the app shows them all at once with a summary, such as "You missed 7 balls: 12 runs, 1 wicket". Eight seconds without a message also counts as lost, because a phone is not told when its signal goes. After more than an hour in the background, the app opens the current match fresh instead.
+- **Opening with no network:** the app can be installed from the browser's menu, and it opens offline after one visit. It then shows the last scorecard saved on the phone, marked "Offline" with the time of its last ball, and goes live by itself when the network returns. [ARCHITECTURE.md](ARCHITECTURE.md#opening-the-app-with-no-network) explains how.
 - **Screen readers** hear boundaries, wickets and the end of each over. Reading out every ball would never let them finish.
 
 Libraries used on the screens: [Radix Tabs](https://www.radix-ui.com/primitives) (tabs that work with a keyboard) and [Sonner](https://github.com/emilkowalski/sonner) (short messages), both MIT, and the [Barlow Condensed](https://fontsource.org/fonts/barlow-condensed) typeface by The Barlow Project Authors, under the Open Font License.

@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <!-- A cricket ball under the lights. Phones may cut the corners off, so they are left empty. -->
+  <rect width="512" height="512" fill="#090b0a" />
+  <circle cx="256" cy="256" r="150" fill="#b8ff34" />
+  <g fill="none" stroke="#111a02" stroke-width="12" transform="rotate(-30 256 256)">
+    <path d="M236 107 V405 M276 107 V405" />
+    <path d="M206 118 V394 M306 118 V394" stroke-dasharray="14 12" />
+  </g>
+</svg>

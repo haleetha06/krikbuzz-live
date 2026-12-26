@@ -52,6 +52,17 @@ The app checks as well (`web/src/match/connection.ts`):
 - Only balls are replayed. After a reconnect the app loads the chat and leaderboard again.
 - After more than an hour in the background, the app opens the current match fresh.
 
+## Opening the app with no network
+
+Two separate parts, so that an old score can never pass for a live one:
+
+- **The app** is kept by a service worker (`web/src/sw.js`), a script that the browser runs beside the page. It keeps the built page, scripts, styles and font, and nothing from the API. The page is fetched from the server first, and the kept copy is used only if that fails, so a fan who is online always gets the newest version after a deploy. The other files have a name that changes with their content, so a kept copy is never out of date.
+- **The scorecard** is saved in the browser's storage when the fan closes or leaves the app (`savedScorecard.ts`), not on every ball. It holds only the balls of the current match, and nothing about the fan. The app reads it only when the match fails to load, marks it "Offline" with the time of its last ball, and tries again every 5 to 10 seconds.
+
+`vite.config.ts` writes the list of files into the service worker at each build. A new build therefore changes the script, which is how the browser notices it. The new version takes over once every tab with the old one is closed.
+
+**Limits:** the first visit needs a network. If the phone has a signal but no data gets through, the browser waits for its own timeout before the saved page opens. If the phone switches off suddenly, the newest balls may not have been saved.
+
 ## Predictions
 
 - **Locking.** Saving a prediction and playing a ball both lock the same row in `matches`, so one waits for the other. A prediction is saved before the over's first ball or refused with 409. There is no moment in between.
