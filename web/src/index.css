@@ -1,55 +1,1211 @@
-/* A plain starting point. The scoreboard design comes with the match screens. */
+/*
+  The look: a cricket ground at night. The score stands between the floodlights, and the lit
+  board around the boundary flashes up a four, a six or a wicket.
+  Lime is the light: a boundary, the open tab, or the main button. Red means a wicket.
+*/
 :root {
-  --board: #12352a;
-  --cream: #f6efdc;
-  font-family: system-ui, sans-serif;
-  color: var(--cream);
-  background: var(--board);
+  color-scheme: dark;
+  --night: #090b0a;
+  --card: #141816;
+  --raised: #1f2522;
+  --line: #2b322e;
+  --ink: #f3f6f2;
+  --ink-soft: #a2ada6;
+  --lime: #b8ff34;
+  --on-lime: #111a02;
+  --wicket: #d5261a;
+  --problem: #ff9c8f;
+  --round: 0.875rem;
+
+  --display: italic 800 1em/1 'Barlow Condensed', 'Arial Narrow', sans-serif;
+  font: 1rem/1.45 system-ui, sans-serif;
+  color: var(--ink);
+  background: var(--night);
 }
 
-body {
-  margin: 0;
+* {
+  box-sizing: border-box;
 }
 
-main {
-  max-width: 40rem;
-  margin: 0 auto;
-  padding: 1rem;
-}
-
-h1 {
-  font-size: 1.5rem;
-}
-
-h2 {
-  font-size: 1rem;
-}
-
-ul {
+body,
+h1,
+h2,
+h3,
+p,
+ul,
+ol,
+dl,
+dd {
   margin: 0;
   padding: 0;
+}
+
+ul,
+ol {
   list-style: none;
 }
 
-li {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  gap: 0.25rem 1rem;
-  padding: 0.75rem 0;
-  border-top: 1px solid currentColor;
+h2,
+h3 {
+  font: var(--display);
+  font-size: 1.75rem;
+}
+
+h3 {
+  margin-top: 1.25rem;
+  font-size: 1.375rem;
+}
+
+button,
+input {
+  min-height: 2.75rem;
+  font: inherit;
+  color: inherit;
 }
 
 button {
-  min-height: 2.75rem;
   padding: 0 1rem;
-  font: inherit;
-  color: var(--board);
-  background: var(--cream);
+  background: var(--raised);
   border: 0;
+  border-radius: 0.625rem;
+  cursor: pointer;
+  touch-action: manipulation;
 }
 
-button:focus-visible {
-  outline: 3px solid var(--cream);
-  outline-offset: 3px;
+button:disabled {
+  cursor: default;
+}
+
+:focus-visible {
+  outline: 3px solid var(--ink);
+  outline-offset: 2px;
+}
+
+.main-button {
+  font-weight: 600;
+  color: var(--on-lime);
+  background: var(--lime);
+}
+
+.main-button:disabled {
+  color: var(--ink-soft);
+  background: var(--raised);
+}
+
+.text-button {
+  width: 100%;
+  background: none;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+.card {
+  padding: 0.75rem;
+  background: var(--card);
+  border-radius: var(--round);
+}
+
+.quiet {
+  color: var(--ink-soft);
+}
+
+.problem {
+  color: var(--problem);
+}
+
+.problem:empty {
+  display: none;
+}
+
+.empty {
+  display: grid;
+  gap: 0.75rem;
+  justify-items: start;
+}
+
+/* Hidden from the eye, read out by a screen reader. */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* Page: the header, board and tabs stay put. Only the panel between them scrolls. */
+.screen {
+  display: flex;
+  flex-direction: column;
+  height: 100dvh;
+}
+
+header {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0 0.75rem;
+}
+
+h1 {
+  font: var(--display);
+  font-size: 1.5rem;
+}
+
+.simulation {
+  font-size: 0.8125rem;
+  color: var(--ink-soft);
+}
+
+header button {
+  margin-left: auto;
+  padding: 0 0.25rem;
+  background: none;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+main {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.panel,
+.feed-column {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  padding: 0.75rem;
+  overflow-y: auto;
+}
+
+/* Scoreboard */
+.board {
+  --light: #e9f3ff;
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.5rem;
+  isolation: isolate;
+}
+
+.board[data-moment='big'] {
+  --light: var(--lime);
+}
+
+.board[data-moment='wicket'] {
+  --light: #ff4a3a;
+}
+
+.stadium {
+  position: absolute;
+  /* Starts behind the header, so the glow has no hard edge. */
+  inset: -2.75rem 0 0;
+  z-index: -1;
+  overflow: hidden;
+}
+
+/* The glow around each floodlight. */
+.stadium::before {
+  position: absolute;
+  inset: 0;
+  content: '';
+  background:
+    radial-gradient(9rem 7rem at 2.25rem 4.25rem, var(--light), transparent 70%),
+    radial-gradient(9rem 7rem at calc(100% - 2.25rem) 4.25rem, var(--light), transparent 70%);
+  opacity: 0.26;
+}
+
+.stadium svg {
+  position: absolute;
+  top: 2.75rem;
+  left: 0;
+  width: min(50%, 15rem);
+  mask-image: linear-gradient(#000 60%, transparent);
+}
+
+.stadium svg:last-child {
+  right: 0;
+  left: auto;
+  scale: -1 1;
+}
+
+.mast {
+  fill: none;
+  stroke: #48514c;
+  stroke-width: 1.5;
+}
+
+.lamps {
+  fill: var(--light);
+}
+
+.stand {
+  fill: #101412;
+}
+
+.roof {
+  fill: none;
+  stroke: #3c4540;
+  stroke-width: 1.5;
+}
+
+#crowd circle {
+  fill: #3f4843;
+}
+
+.score {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  text-align: center;
+}
+
+.team {
+  font: var(--display);
+  font-size: 1.5rem;
+}
+
+.total {
+  font: var(--display);
+  font-size: 4.75rem;
+  line-height: 0.86;
+  letter-spacing: -0.02em;
+}
+
+.total span {
+  font-size: 0.6em;
+  color: var(--ink-soft);
+}
+
+.overs {
+  /* Two lines, kept free while the match loads. */
+  min-height: 2.6em;
+  font-size: 0.8125rem;
+  line-height: 1.3;
+  color: var(--ink-soft);
+}
+
+.overs b {
+  color: var(--ink);
+}
+
+.board[data-moment] .total {
+  animation: pop 0.5s ease-out;
+}
+
+.players,
+.latest {
+  padding: 0 0.75rem;
+}
+
+.players {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 1.5rem;
+  min-height: 2.75rem;
+  font-size: 0.875rem;
+  line-height: 1.375rem;
+}
+
+.players li {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.375rem;
+  white-space: nowrap;
+}
+
+.bowler {
+  display: grid;
+  text-align: right;
+}
+
+.players .name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.players b {
+  font-variant-numeric: tabular-nums;
+}
+
+.players small {
+  font-size: 0.8125rem;
+  color: var(--ink-soft);
+}
+
+.latest {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  /* Room for 3 lines, such as a result, so the board never changes height. */
+  min-height: 3rem;
+  font-size: 0.8125rem;
+  line-height: 1.2;
+}
+
+.latest ol {
+  display: flex;
+  gap: 0.25rem;
+}
+
+.latest > p {
+  text-align: right;
+}
+
+.lost {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.offline {
+  padding: 0 0.375rem;
+  color: var(--night);
+  background: var(--ink);
+  border-radius: 0.25rem;
+}
+
+.marker {
+  display: inline-grid;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  font: var(--display);
+  font-size: 1.125rem;
+  background: var(--raised);
+  border: 2px solid var(--raised);
+  border-radius: 50%;
+}
+
+.marker.four {
+  color: var(--lime);
+  border-color: var(--lime);
+}
+
+.marker.six {
+  color: var(--on-lime);
+  background: var(--lime);
+  border-color: var(--lime);
+}
+
+.marker.wicket {
+  color: #fff;
+  background: var(--wicket);
+  border-color: var(--wicket);
+}
+
+/*
+  The newest ball, acted out behind the score. Each rule holds the end of the movement, and the
+  animation plays up to it, so nothing is lost when a phone asks for less motion.
+*/
+.scene {
+  position: absolute;
+  bottom: 0;
+  z-index: -1;
+  width: 100%;
+  max-width: 30rem;
+  overflow: visible;
+}
+
+.batter,
+.stumps {
+  fill: none;
+  stroke: #87928b;
+  stroke-width: 6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.batter circle,
+.batter .helmet {
+  fill: #87928b;
+  stroke-width: 2;
+}
+
+.batter .back {
+  stroke-width: 10;
+}
+
+.stumps {
+  stroke: var(--ink);
+  stroke-width: 2.5;
+}
+
+.stumps path {
+  transform-origin: 322px 124px;
+}
+
+.bat {
+  stroke: var(--ink);
+  transform-origin: 274px 94px;
+  animation: block 0.5s ease-out backwards;
+}
+
+:is(.six, .four, .hit, .caught, .broken) .bat {
+  animation: swing 0.8s linear backwards;
+}
+
+.bowled-ball {
+  fill: #fff;
+  animation: bowl 0.4s linear backwards;
+}
+
+/* The ball is out of sight, except while it moves. */
+.white-ball {
+  opacity: 0;
+  animation: stop 0.5s 0.4s ease-out backwards;
+}
+
+.six .white-ball {
+  animation: six 0.9s 0.4s ease-out backwards;
+}
+
+.four .white-ball {
+  animation: four 0.8s 0.4s ease-out backwards;
+}
+
+.hit .white-ball {
+  animation: hit 0.7s 0.4s ease-out backwards;
+}
+
+.caught .white-ball {
+  animation: caught 0.9s 0.4s linear backwards;
+}
+
+.broken .white-ball {
+  animation: beat 0.5s 0.4s linear backwards;
+}
+
+.past .white-ball {
+  animation: past 0.4s 0.4s linear backwards;
+}
+
+/* The tail does the same a moment later. */
+.scene .tail-1 {
+  animation-delay: 0.43s;
+}
+
+.scene .tail-2 {
+  animation-delay: 0.46s;
+}
+
+/* The stumps light up red when they are broken, like the ones on television. */
+.broken .stumps {
+  stroke: var(--light);
+}
+
+.broken .stumps path {
+  animation: from-rest 0.4s 0.5s ease-out backwards;
+}
+
+.broken .stumps :nth-child(1) {
+  transform: rotate(-8deg);
+}
+
+.broken .stumps :nth-child(2) {
+  transform: rotate(28deg);
+}
+
+.broken .stumps :nth-child(3) {
+  transform: rotate(14deg);
+}
+
+/* The bails spin away around their own middle. */
+.broken .stumps .bail {
+  transform-box: fill-box;
+  transform-origin: center;
+  opacity: 0;
+  transform: translate(8px, -46px) rotate(200deg);
+  animation-duration: 0.8s;
+}
+
+.broken .stumps .bail:last-child {
+  transform: translate(26px, -34px) rotate(-160deg);
+}
+
+@keyframes bowl {
+  from {
+    transform: translate(-240px, -58px);
+  }
+  65% {
+    transform: translate(-58px, 11px);
+  }
+}
+
+@keyframes swing {
+  from,
+  35% {
+    transform: rotate(-95deg);
+  }
+  70% {
+    transform: rotate(125deg);
+  }
+}
+
+@keyframes block {
+  from {
+    transform: rotate(-40deg);
+  }
+}
+
+@keyframes stop {
+  from {
+    opacity: 1;
+  }
+  60%,
+  to {
+    opacity: 1;
+    transform: translate(-9px, 11px);
+  }
+}
+
+@keyframes six {
+  from,
+  70% {
+    opacity: 1;
+  }
+  to {
+    transform: translate(-190px, -175px);
+  }
+}
+
+@keyframes four {
+  from {
+    opacity: 1;
+  }
+  12% {
+    transform: translate(-24px, 11px);
+  }
+  80% {
+    opacity: 1;
+  }
+  to {
+    transform: translate(-290px, 11px);
+  }
+}
+
+@keyframes hit {
+  from,
+  70% {
+    opacity: 1;
+  }
+  20% {
+    transform: translate(-20px, 11px);
+  }
+  to {
+    transform: translate(-120px, 11px);
+  }
+}
+
+@keyframes caught {
+  from {
+    opacity: 1;
+    animation-timing-function: ease-out;
+  }
+  45% {
+    opacity: 1;
+    transform: translate(-100px, -95px);
+    animation-timing-function: ease-in;
+  }
+  to {
+    opacity: 1;
+    transform: translate(-205px, -20px);
+  }
+}
+
+@keyframes beat {
+  from {
+    opacity: 1;
+  }
+  20% {
+    opacity: 1;
+    transform: translate(56px, -8px);
+  }
+  to {
+    transform: translate(70px, 8px);
+  }
+}
+
+@keyframes past {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 1;
+    transform: translate(76px, -18px);
+  }
+}
+
+@keyframes from-rest {
+  from {
+    stroke: var(--ink);
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* Phones flashing in the crowd */
+.flash {
+  fill: #fff;
+  opacity: 0;
+}
+
+.board[data-moment] .flash {
+  animation: flash 0.5s 0.5s 2;
+}
+
+.board[data-moment] .flash:nth-of-type(even) {
+  animation-delay: 0.7s;
+}
+
+.board[data-moment] .flash:nth-of-type(3n) {
+  animation-delay: 0.9s;
+}
+
+@keyframes flash {
+  50% {
+    opacity: 1;
+  }
+}
+
+/* The lit board around the boundary */
+.boundary-board {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.75rem;
+  height: 2.25rem;
+  padding: 0 0.75rem;
+  overflow: hidden;
+  font-size: 0.8125rem;
+  color: var(--ink-soft);
+  background: var(--card);
+  border-block: 1px solid var(--line);
+}
+
+.boundary-board ol {
+  display: flex;
+  flex: 1;
+  gap: 3px;
+  align-items: flex-end;
+  height: 1.5rem;
+}
+
+.boundary-board li {
+  flex: 1;
+  min-height: 2px;
+  background: #66716b;
+  border-radius: 1px 1px 0 0;
+}
+
+.boundary-board .now {
+  background: var(--lime);
+}
+
+.boundary-board.moment {
+  color: var(--on-lime);
+  background: var(--lime);
+}
+
+[data-moment='wicket'] .boundary-board.moment {
+  color: #fff;
+  background: var(--wicket);
+}
+
+.moment span {
+  font: var(--display);
+  font-size: 1.75rem;
+  white-space: nowrap;
+  animation: slide 0.45s ease-out;
+}
+
+/* Only opacity and movement are animated, so a cheap phone keeps up. */
+@keyframes pop {
+  from {
+    transform: scale(1.18);
+  }
+}
+
+@keyframes slide {
+  from {
+    opacity: 0;
+    transform: translateX(6rem);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+/* Ball by ball */
+.feed {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.feed .card {
+  padding-bottom: 0.25rem;
+}
+
+.over-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 0.75rem;
+  font-size: 0.875rem;
+  color: var(--ink-soft);
+}
+
+.over-title strong,
+.over-title span:last-child {
+  font: var(--display);
+  font-size: 1.25rem;
+  color: var(--ink);
+}
+
+.over-title span:last-child {
+  margin-left: auto;
+}
+
+.ball {
+  display: grid;
+  grid-template-columns: 2.25rem 2rem 1fr;
+  gap: 0.625rem;
+  align-items: center;
+  padding: 0.5rem 0;
+}
+
+.ball + .ball {
+  border-top: 1px solid var(--line);
+}
+
+.ball-number {
+  font-size: 0.875rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-soft);
+}
+
+.is-wicket {
+  font-weight: 600;
+}
+
+.missed {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-bottom: 0.75rem;
+  font-weight: 600;
+}
+
+.missed button {
+  flex: none;
+}
+
+.was-missed .ball-number {
+  color: var(--ink);
+  text-decoration: underline 2px var(--lime);
+  text-underline-offset: 0.3em;
+}
+
+.admin {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding-bottom: 0.75rem;
+}
+
+/* Tabs */
+.tabs {
+  display: flex;
+  padding-bottom: env(safe-area-inset-bottom);
+  background: var(--card);
+  border-top: 1px solid var(--line);
+}
+
+.tabs button {
+  position: relative;
+  flex: 1;
+  min-height: 3.25rem;
+  padding: 0;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  color: var(--ink-soft);
+  background: none;
+}
+
+.tabs button[data-state='active'] {
+  color: var(--lime);
+}
+
+.tabs button[data-state='active']::before {
+  position: absolute;
+  inset: 0 0.75rem auto;
+  height: 3px;
+  content: '';
+  background: var(--lime);
+  border-radius: 0 0 3px 3px;
+}
+
+.tabs :focus-visible {
+  outline-offset: -3px;
+}
+
+/* Predict */
+.buckets {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 0.5rem;
+  margin: 0.75rem 0;
+}
+
+.buckets button {
+  display: grid;
+  gap: 0.25rem;
+  place-content: center;
+  min-height: 5.75rem;
+  padding: 0;
+  color: var(--ink-soft);
+  border-radius: var(--round);
+}
+
+.buckets b {
+  font: var(--display);
+  font-size: 2.5rem;
+  color: var(--lime);
+}
+
+.buckets button:disabled {
+  background: var(--card);
+}
+
+.buckets button:disabled b {
+  color: var(--ink-soft);
+}
+
+.buckets button[aria-pressed='true'],
+.buckets button[aria-pressed='true'] b {
+  color: var(--on-lime);
+  background: var(--lime);
+}
+
+.predict .quiet,
+.predict .problem {
+  margin: 0.5rem 0;
+}
+
+.picks li {
+  display: grid;
+  grid-template-columns: 1fr 3rem 6.5rem;
+  gap: 0.5rem;
+  padding: 0.625rem 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.picks span:last-child {
+  text-align: right;
+}
+
+/* Leaderboard */
+.leaders {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.leaders caption,
+.leaders th {
+  padding-bottom: 0.5rem;
+  font-size: 0.875rem;
+  font-weight: 400;
+  color: var(--ink-soft);
+  text-align: left;
+}
+
+.leaders td {
+  padding: 0.75rem 0;
+  overflow-wrap: anywhere;
+  border-top: 1px solid var(--line);
+}
+
+.leaders :is(th, td):first-child {
+  width: 3.5rem;
+  padding-left: 0.75rem;
+}
+
+.leaders :is(th, td):last-child {
+  width: 4.5rem;
+  padding-right: 0.75rem;
+  text-align: right;
+}
+
+.leaders td:last-child,
+.leaders td:first-child {
+  font: var(--display);
+  font-size: 1.375rem;
+}
+
+.leaders .mine td {
+  font-weight: 600;
+  background: var(--raised);
+}
+
+.leaders .mine td:last-child {
+  color: var(--lime);
+}
+
+/* Chat and Ask */
+.composer {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.composer input {
+  flex: 1;
+  min-width: 0;
+}
+
+.composer .problem {
+  width: 100%;
+}
+
+.composer small {
+  color: var(--ink-soft);
+}
+
+input {
+  padding: 0 0.75rem;
+  background: var(--card);
+  border: 1px solid #75817a;
+  border-radius: 0.625rem;
+}
+
+input::placeholder {
+  color: var(--ink-soft);
+}
+
+.chat {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  height: 100%;
+}
+
+.chat ol {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 0.375rem;
+  align-items: flex-start;
+  overflow-y: auto;
+}
+
+.chat li:has(b) {
+  max-width: 85%;
+  padding: 0.375rem 0.75rem;
+  overflow-wrap: anywhere;
+  background: var(--card);
+  border-radius: 0.25rem var(--round) var(--round);
+}
+
+.chat b {
+  display: block;
+  font-size: 0.8125rem;
+  color: var(--ink-soft);
+}
+
+.chat li.mine {
+  align-self: flex-end;
+  background: var(--raised);
+  border-radius: var(--round) 0.25rem var(--round) var(--round);
+}
+
+.chat .mine b {
+  color: var(--lime);
+}
+
+.ask {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.suggestions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.suggestions button {
+  padding: 0 0.875rem;
+}
+
+.ask dl:not(:empty) {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.ask dl > div {
+  padding: 0.75rem;
+  background: var(--card);
+  border-radius: var(--round);
+}
+
+.ask dt {
+  font-size: 0.875rem;
+  color: var(--ink-soft);
+}
+
+.ask dd {
+  font-size: 1.125rem;
+}
+
+/* Short messages at the bottom, never over the score */
+[data-sonner-toaster] [data-sonner-toast][data-styled='true'] {
+  gap: 0;
+  padding: 0.75rem;
+  font-family: inherit;
+  font-size: 0.9375rem;
+  color: var(--ink);
+  background: var(--raised);
+  border: 1px solid #75817a;
+  border-radius: var(--round);
+}
+
+[data-sonner-toaster] [data-sonner-toast][data-styled='true'] [data-description] {
+  color: var(--ink-soft);
+}
+
+/* Sign up and log in */
+.auth {
+  width: min(24rem, calc(100vw - 1.5rem));
+  padding: 1.25rem;
+  color: var(--ink);
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 1.25rem;
+}
+
+.auth::backdrop {
+  background: rgb(0 0 0 / 0.7);
+}
+
+.auth form {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.auth .choices {
+  display: flex;
+  justify-content: space-between;
+}
+
+.auth .text-button {
+  width: auto;
+  padding: 0;
+}
+
+.field {
+  display: grid;
+  gap: 0.25rem;
+}
+
+/* A short screen, usually because the keyboard is open: keep only the score itself. */
+@media (max-height: 30rem) {
+  .players,
+  .latest,
+  .boundary-board,
+  .tabs,
+  .composer small {
+    display: none;
+  }
+}
+
+/* A laptop: the ground across the top, then the feed on the left and one tab on the right. */
+@media (min-width: 60rem) {
+  .screen {
+    --side: max(0.75rem, calc(50vw - 32rem));
+  }
+
+  header {
+    padding: 0 var(--side);
+  }
+
+  main {
+    display: grid;
+    grid-template: auto auto minmax(0, 1fr) / 1fr 1fr;
+    column-gap: 2rem;
+  }
+
+  .board {
+    grid-column: 1 / -1;
+    grid-template-columns: 17rem 1fr 17rem;
+    align-items: end;
+    padding: 0 var(--side);
+  }
+
+  .stadium svg {
+    width: 20rem;
+  }
+
+  .players {
+    grid-template-columns: 1fr;
+    grid-row: 1;
+    gap: 0.25rem;
+    padding: 0 0 0.5rem;
+  }
+
+  .bowler {
+    display: flex;
+    gap: 0.375rem;
+    justify-content: space-between;
+  }
+
+  .score {
+    grid-column: 2;
+  }
+
+  .total {
+    font-size: 7rem;
+  }
+
+  .latest {
+    flex-direction: column;
+    align-items: flex-end;
+    padding: 0 0 0.5rem;
+    font-size: 0.875rem;
+  }
+
+  .boundary-board {
+    grid-column: 1 / -1;
+    margin: 0 calc(-1 * var(--side));
+    padding: 0 var(--side);
+  }
+
+  .feed-column {
+    grid-area: 2 / 1 / 4;
+    padding-left: var(--side);
+  }
+
+  .tabs {
+    grid-area: 2 / 2;
+    margin-right: var(--side);
+    background: none;
+    border-top: 0;
+    border-bottom: 1px solid var(--line);
+  }
+
+  .panel {
+    grid-area: 3 / 2;
+    padding-right: var(--side);
+  }
 }

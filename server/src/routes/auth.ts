@@ -4,6 +4,7 @@ import type { AuthResponse } from '../../../shared/api.ts';
 import { LoginLimit } from '../auth/loginLimit.ts';
 import { hashPassword, passwordMatches } from '../auth/passwords.ts';
 import type { Tokens } from '../auth/tokens.ts';
+import { hasAbusiveWords } from '../chat/wordCheck.ts';
 import type { UserStore } from '../db/users.ts';
 import { HttpError } from '../httpError.ts';
 import { validate } from '../validate.ts';
@@ -22,7 +23,13 @@ const signupSchema = z.object({
     .string('Enter a password')
     .min(6, 'Use at least 6 characters')
     .max(128, 'Use at most 128 characters'),
-  name: z.string('Enter your name').trim().min(1, 'Enter your name').max(50, 'Use at most 50 characters'),
+  name: z
+    .string('Enter your name')
+    .trim()
+    .min(1, 'Enter your name')
+    .max(50, 'Use at most 50 characters')
+    // Other fans see this name beside every chat message.
+    .refine((name) => !hasAbusiveWords(name), 'Choose a different name'),
 });
 
 const loginSchema = z.object({

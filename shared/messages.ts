@@ -1,4 +1,5 @@
 // The shapes that the server sends and the app (and tests) receive.
+import type { LeaderboardEntry } from './api.ts';
 
 export type ExtraType = 'wide' | 'no-ball' | 'bye' | 'leg-bye';
 export type WicketKind = 'bowled' | 'caught' | 'lbw' | 'run out' | 'stumped';
@@ -37,6 +38,12 @@ export interface Delivery {
   target: number | null;
 }
 
+export interface Commentary {
+  text: string;
+  /** 'ai' was written by Gemini and passed our checks. 'template' was put together by code. */
+  source: 'ai' | 'template';
+}
+
 export interface BallMessage extends Delivery {
   type: 'ball';
   /** Goes up by 1 for every ball of a match id and never resets. */
@@ -46,6 +53,8 @@ export interface BallMessage extends Delivery {
   run: number;
   /** When the ball was bowled, by the server's clock, just before it was saved. */
   ts: string;
+  /** Always there. The lines are written ahead of time, so a ball never waits for the AI. */
+  commentary: Commentary;
 }
 
 /** Sent once when a fan connects, before any ball. */
@@ -66,4 +75,36 @@ export interface PongMessage {
   serverTime: number;
 }
 
-export type ServerMessage = BallMessage | HistoryMessage | PongMessage;
+/** One chat message that passed moderation. */
+export interface ChatMessage {
+  /** Goes up over time. Sort by it, and use it to skip a message you already have. */
+  id: number;
+  matchId: string;
+  user: { id: string; name: string };
+  /** Plain text. Never show it as HTML. */
+  text: string;
+  createdAt: string;
+}
+
+/** Sent to every live fan of the match, including the one who wrote it. */
+export interface ChatEvent {
+  type: 'chat';
+  message: ChatMessage;
+}
+
+/** Sent after an over is scored. */
+export interface LeaderboardMessage {
+  type: 'leaderboard';
+  matchId: string;
+  /** The ball that ended the over. */
+  ballSeq: number;
+  /** The best 50 fans. GET /api/matches/:id/leaderboard has everyone. */
+  leaderboard: LeaderboardEntry[];
+}
+
+export type ServerMessage =
+  | BallMessage
+  | HistoryMessage
+  | PongMessage
+  | ChatEvent
+  | LeaderboardMessage;

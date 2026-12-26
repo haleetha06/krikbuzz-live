@@ -1,6 +1,7 @@
 // The shapes the API sends. The server and the web app both import these.
 
-import type { BallMessage } from './messages.ts';
+import type { BallMessage, ChatMessage } from './messages.ts';
+import type { Bucket } from './predictions.ts';
 
 export interface Match {
   id: string;
@@ -43,6 +44,62 @@ export interface SimulateResponse {
   matchId: string;
   lastSeq: number;
   balls: BallMessage[];
+}
+
+/** The answer to POST /api/matches/:id/ask. */
+export interface AskResponse {
+  answer: string;
+  /** False when the match data cannot answer the question. `answer` then says so. */
+  answered: boolean;
+  /** The newest ball the answer counts, because the match goes on while a fan reads it. */
+  ballSeq: number;
+}
+
+/** GET /api/matches/:id/chat, which anyone can read. */
+export interface ChatHistoryResponse {
+  /** The newest 50 messages, oldest first. */
+  messages: ChatMessage[];
+}
+
+/** POST /api/matches/:id/chat {text}, answered with 201. */
+export interface ChatResponse {
+  message: ChatMessage;
+}
+
+export interface Prediction {
+  matchId: string;
+  /** The same number as `run` on a ball: which of the demo's matches this was for. */
+  run: number;
+  innings: 1 | 2;
+  over: number;
+  bucket: Bucket;
+  /** void means the innings ended before the over began, so it earns nothing. */
+  status: 'pending' | 'scored' | 'void';
+  /** The runs that came in the over, and the points won. Both are null until it is scored. */
+  overRuns: number | null;
+  points: number | null;
+}
+
+export interface PredictionResponse {
+  prediction: Prediction;
+}
+
+/** A fan's own predictions, newest first. */
+export interface PredictionsResponse {
+  predictions: Prediction[];
+}
+
+export interface LeaderboardEntry {
+  /** Fans who reached the same points in the same over share a rank. */
+  rank: number;
+  userId: string;
+  name: string;
+  points: number;
+}
+
+/** Every fan with a scored prediction, best first. */
+export interface LeaderboardResponse {
+  leaderboard: LeaderboardEntry[];
 }
 
 export interface ErrorResponse {

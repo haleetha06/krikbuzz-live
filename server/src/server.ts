@@ -3,12 +3,17 @@ import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { setTimeout as wait } from 'node:timers/promises';
 import type pg from 'pg';
+import { CommentaryBook } from './ai/commentary.ts';
+import { loadCommentary, startCommentaryWriter } from './ai/commentaryWriter.ts';
+import type { Gemini } from './ai/gemini.ts';
 import { createApp } from './app.ts';
 import { Tokens } from './auth/tokens.ts';
 import { BallStore } from './db/balls.ts';
+import { PredictionStore } from './db/predictions.ts';
 import { loadScripts } from './db/scripts.ts';
 import { UserStore } from './db/users.ts';
 import { MatchHub } from './realtime/hub.ts';
+import { LiveLeaderboard } from './realtime/liveLeaderboard.ts';
 import { attachSocketServer } from './realtime/socketServer.ts';
 import { startMatchLoop } from './sim/loop.ts';
 
@@ -22,9 +27,15 @@ export async function startServer(options: {
   port: number;
   ballIntervalMs: number;
   jwtSecret: string;
+  /** Left out when there is no API key. Everything still works without it. */
+  gemini?: Gemini;
+  commentaryPauseMs?: number;
 }): Promise<RunningServer> {
-  const { pool, port, ballIntervalMs, jwtSecret } = options;
-  const store = new BallStore(pool, await loadScripts(pool));
+  const { pool, port, ballIntervalMs, jwtSecret, gemini, commentaryPauseMs } = options;
+  const scripts = await loadScripts(pool);
+  const commentary = new CommentaryBook(scripts);
+  await loadCommentary(pool, commentary);
+  const store = new BallStore(pool, scripts, commentary);
 
   const users = new UserStore(pool);
 
@@ -34,8 +45,17 @@ export async function startServer(options: {
   const hubs = new Map(rows.map((match) => [match.id, new MatchHub(match, store)]));
   for (const hub of hubs.values()) await hub.catchUpWithDatabase();
 
+  const predictions = new PredictionStore(pool, store);
+  const leaderboards = new Map<string, LiveLeaderboard>();
+  for (const [matchId, hub] of hubs) {
+    const leaderboard = new LiveLeaderboard(hub, predictions);
+    await leaderboard.start();
+    leaderboards.set(matchId, leaderboard);
+  }
+
+  const tokens = new Tokens(jwtSecret);
   const server = createServer(
-    createApp({ pool, store, hubs, users, tokens: new Tokens(jwtSecret) }),
+    createApp({ pool, store, hubs, users, tokens, gemini, predictions, leaderboards }),
   );
   const sockets = attachSocketServer(server, hubs);
   const stopLoops = [...hubs.values()].map((hub) =>
@@ -50,9 +70,21 @@ export async function startServer(options: {
     server.listen(port, resolve);
   });
 
+  const [firstMatch] = hubs.keys();
+  const stopWriter =
+    gemini &&
+    startCommentaryWriter({
+      pool,
+      gemini,
+      book: commentary,
+      position: () => store.position(firstMatch),
+      pauseMs: commentaryPauseMs,
+    });
+
   return {
     port: (server.address() as AddressInfo).port,
     async stop() {
+      stopWriter?.();
       // Stop playing first, so the next copy of the server can take over at once.
       await Promise.all(stopLoops.map((stopLoop) => stopLoop()));
       sockets.close();
