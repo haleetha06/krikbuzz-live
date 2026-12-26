@@ -118,7 +118,7 @@ export type TopicName = keyof typeof TOPICS;
 
 // Small helpers for the sentences.
 const count = (number: number, one: string, many = `${one}s`) => `${number} ${number === 1 ? one : many}`;
-const list = (items: string[]) => items.join(', ').replace(/, ([^,]*)$/, ' and $1');
+export const list = (items: string[]) => items.join(', ').replace(/, ([^,]*)$/, ' and $1');
 const last = <T>(items: T[]) => items[items.length - 1];
 const batterScore = (batter: Batting) => `${batter.runs} off ${count(batter.balls, 'ball')}`;
 const bowlerScore = (bowler: Bowling) =>

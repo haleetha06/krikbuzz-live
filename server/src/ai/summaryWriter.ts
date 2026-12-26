@@ -4,13 +4,23 @@ import { z } from 'zod';
 import { WRITING_MODEL, type Gemini } from './gemini.ts';
 import type { SummaryBook } from './summary.ts';
 
-const INSTRUCTIONS = `You are a cricket commentator. Each innings has a list of factual sentences.
-Rewrite every sentence to be livelier, keeping it short and keeping the sentences in order.
+/** Few enough to be answered quickly. All 16 innings take 4 requests. */
+const INNINGS_PER_REQUEST = 4;
+
+const INSTRUCTIONS = `You are a much-loved cricket commentator, summing up an innings on live TV.
+You get 4 factual sentences for each innings. Say each one in a livelier way, in the same order.
+
+For example:
+- "Ravi Rao top-scored with 61 off 38 balls." could become "Ravi Rao was the star, with a superb 61 off only 38 balls!"
+- "The biggest over was over 14, when Omar Sen gave away 18 runs." could become "The big one was over 14, and Omar Sen will want to forget those 18 runs."
+
+Rules. A sentence that breaks one is thrown away:
 - Keep every number exactly as it is written, in digits and in the same order.
-- Keep every name exactly as it is written.
-- Start every sentence with a name from the facts, or with A, An, The, It, That, What, With, Just, Only, Good or Great. Use no other capital letters.
-- Add no fact, no other number and no other name. Do not describe shots, conditions or the crowd.
-Return the same number of sentences for every id.`;
+- Keep every full name and team name exactly as it is written, in the same order.
+- Add no fact, no other number and no other name. Do not mention shots, the pitch, the crowd, winning or losing.
+- Use capital letters only for names and for the first word.
+- Keep each sentence under 20 words.
+Return 4 sentences for every id.`;
 
 const reply = z.object({
   innings: z.array(z.object({ id: z.number(), sentences: z.array(z.string()) })),
@@ -21,15 +31,26 @@ export async function loadSummaries(pool: pg.Pool, summaries: SummaryBook): Prom
   const { rows } = await pool.query<{
     script_id: number;
     ball_no: number;
-    text: string;
+    score: string;
     highlights: string[];
-  }>('SELECT script_id, ball_no, text, highlights FROM innings_summaries');
+  }>('SELECT script_id, ball_no, score, highlights FROM innings_summaries');
   for (const row of rows) {
-    summaries.offer({ scriptId: row.script_id, ballNo: row.ball_no }, [row.text, ...row.highlights]);
+    summaries.offer({ scriptId: row.script_id, ballNo: row.ball_no }, [row.score, ...row.highlights]);
   }
 }
 
-/** One request covers all 16 innings. */
+/** Asks for the wording only. Everything it returns must still go through SummaryBook.offer. */
+export async function askForSummaries(gemini: Gemini, todo: { facts: string[] }[]): Promise<string[][]> {
+  const { innings } = await gemini.write({
+    instructions: INSTRUCTIONS,
+    input: JSON.stringify(todo.map(({ facts }, id) => ({ id, sentences: facts }))),
+    schema: reply,
+  });
+  const byId = new Map(innings.map(({ id, sentences }) => [id, sentences]));
+  return todo.map((_, id) => (byId.get(id) ?? []).map((sentence) => sentence.trim()));
+}
+
+/** Writes a few of the missing summaries. */
 export async function writeSummaries(options: {
   pool: pg.Pool;
   gemini: Gemini;
@@ -37,29 +58,24 @@ export async function writeSummaries(options: {
   stopping: AbortSignal;
 }): Promise<void> {
   const { pool, gemini, summaries, stopping } = options;
-  const todo = summaries.toWrite();
-  const { innings } = await gemini.write({
-    instructions: INSTRUCTIONS,
-    input: JSON.stringify(todo.map(({ facts }, id) => ({ id, sentences: facts }))),
-    schema: reply,
-  });
+  const todo = summaries.toWrite().slice(0, INNINGS_PER_REQUEST);
+  const answers = await askForSummaries(gemini, todo);
   if (stopping.aborted) return;
 
-  const byId = new Map(innings.map(({ id, sentences }) => [id, sentences]));
-  for (const [id, each] of todo.entries()) {
-    const sentences = (byId.get(id) ?? []).map((sentence) => sentence.trim());
+  for (const [index, each] of todo.entries()) {
+    const sentences = answers[index];
     const problem = summaries.offer(each, sentences);
     if (problem) {
       console.log(`Summary refused, ${problem}: ${sentences.join(' ')}`);
       continue;
     }
-    const [text, ...highlights] = sentences;
+    const [score, ...highlights] = sentences;
     await pool.query(
-      `INSERT INTO innings_summaries (script_id, ball_no, text, highlights, model)
+      `INSERT INTO innings_summaries (script_id, ball_no, score, highlights, model)
        VALUES ($1, $2, $3, $4, $5)
        ON CONFLICT (script_id, ball_no)
-       DO UPDATE SET text = $3, highlights = $4, model = $5, created_at = now()`,
-      [each.scriptId, each.ballNo, text, highlights, WRITING_MODEL],
+       DO UPDATE SET score = $3, highlights = $4, model = $5, created_at = now()`,
+      [each.scriptId, each.ballNo, score, highlights, WRITING_MODEL],
     );
   }
 }

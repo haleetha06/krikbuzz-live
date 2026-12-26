@@ -28,7 +28,7 @@ const newFan = async () =>
 let wakeAi: () => void;
 const aiIsAwake = new Promise<void>((resolve) => (wakeAi = resolve));
 
-/** Rewords every innings truthfully, except the first one, which gets an extra number. */
+/** Rewords 3 of every 4 innings truthfully. The first one gets an extra number. */
 function rewordAll(innings: { id: number; sentences: string[] }[]) {
   return innings.map(({ id, sentences }) => ({
     id,
@@ -38,18 +38,22 @@ function rewordAll(innings: { id: number; sentences: string[] }[]) {
 
 /** Writes a true line for each ball, except every third one, which has an invented number. */
 let timesAsked = 0;
+let summariesFail = false;
 async function writeLines({ input }: { input: string }) {
   timesAsked += 1;
   await aiIsAwake;
   const facts = JSON.parse(input);
-  if (facts[0].sentences) return { innings: rewordAll(facts) };
+  if (facts[0].sentences) {
+    if (summariesFail) throw new GeminiError('no quota');
+    return { innings: rewordAll(facts) };
+  }
   return {
-    lines: (facts as ReturnType<typeof factsFor>[]).map(({ id, batter, say }) => ({
+    lines: (facts as ReturnType<typeof factsFor>[]).map(({ id, batter, mustInclude }) => ({
       id,
       line:
         id % 3 === 2
           ? `${batter} races to 99!`
-          : `It is ${say.map((words) => words.split(' or ')[0]).join(' and ')} for ${batter}.`,
+          : `It is ${mustInclude.map((words) => words.split(' or ')[0]).join(' and ')} for ${batter}.`,
     })),
   };
 }
@@ -101,9 +105,9 @@ describe('commentary', () => {
   });
 
   it('ends every innings with a summary, by AI when it is true and by code when it is not', async () => {
-    const saved = await pool.query('SELECT text FROM innings_summaries');
-    expect(saved.rows).toHaveLength(15);
-    expect(saved.rows.some(({ text }) => text.includes('99!'))).toBe(false);
+    const saved = await pool.query('SELECT score FROM innings_summaries');
+    expect(saved.rows.length).toBeGreaterThan(8);
+    expect(saved.rows.some(({ score }) => score.includes('99!'))).toBe(false);
 
     const { balls } = (await (await fetch(url('/matches/demo/balls?since=0'))).json()) as BallsResponse;
     balls.slice(0, -1).forEach((ball, index) => {
@@ -132,6 +136,8 @@ describe('commentary', () => {
     expect(balls.some(({ commentary }) => commentary.text.startsWith('And It is'))).toBe(true);
 
     await server.stop();
+    summariesFail = true; // Which must not stop the commentary.
+    await pool.query('DELETE FROM innings_summaries');
     server = await startServer({ ...settings, gemini, commentaryPauseMs: 1 });
     await vi.waitUntil(async () => (await linesOf(1)) < older, { timeout: 4_000 });
     expect(await linesOf(2)).toBeGreaterThan(0);

@@ -90,7 +90,7 @@ function OverCard({ over: { balls, runs }, wasMissed }: OverCardProps) {
           <p><strong>Innings summary</strong></p>
           <p>{newest.inningsSummary.text}</p>
           <ul>
-            {newest.inningsSummary.highlights.map((highlight) => <li key={highlight}>{highlight}</li>)}
+            {newest.inningsSummary.highlights.map((highlight, place) => <li key={place}>{highlight}</li>)}
           </ul>
         </div>
       )}

@@ -52,20 +52,30 @@ export function startWriter(options: WriterOptions): () => void {
 async function run(options: WriterOptions, stopping: AbortSignal): Promise<void> {
   const { pool, gemini, book, summaries, position, pauseMs = PAUSE_MS } = options;
   console.log(`Commentary started: ${book.progress()}`);
+  /** Summaries wait until this time after a failure, while commentary goes on. */
+  let summariesFrom = 0;
   while (!stopping.aborted) {
     let pause = pauseMs;
-    try {
-      if (summaries.toWrite().length > 0) {
+    const needsSummaries = summaries.toWrite().length > 0;
+    if (needsSummaries && Date.now() >= summariesFrom) {
+      try {
         await writeSummaries({ pool, gemini, summaries, stopping });
-      } else {
-        const balls = book.nextToWrite(await position(), BALLS_PER_REQUEST);
-        if (balls.length === 0) return console.log(`Commentary finished: ${book.progress()}`);
-        await writeLines(options, balls, stopping);
+      } catch (error) {
+        if (stopping.aborted) return;
+        console.error(`Summaries paused, ${(error as Error).message}`);
+        summariesFrom = Date.now() + RETRY_MS;
       }
-    } catch (error) {
-      if (stopping.aborted) return;
-      console.error(`AI writing paused, ${(error as Error).message}: ${book.progress()}`);
-      pause = Math.max(pauseMs, RETRY_MS);
+    } else {
+      try {
+        const balls = book.nextToWrite(await position(), BALLS_PER_REQUEST);
+        if (balls.length > 0) await writeLines(options, balls, stopping);
+        else if (needsSummaries) pause = RETRY_MS;
+        else return console.log(`Commentary finished: ${book.progress()}`);
+      } catch (error) {
+        if (stopping.aborted) return;
+        console.error(`Commentary paused, ${(error as Error).message}: ${book.progress()}`);
+        pause = Math.max(pauseMs, RETRY_MS);
+      }
     }
     await wait(pause, undefined, { signal: stopping }).catch(() => undefined);
   }

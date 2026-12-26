@@ -4,7 +4,8 @@ CREATE TABLE innings_summaries (
   script_id  integer NOT NULL,
   -- The ball that ends the innings.
   ball_no    integer NOT NULL,
-  text       text NOT NULL,
+  -- The sentence about the score. Who won is always added by code, so it is not kept here.
+  score      text NOT NULL,
   highlights text[] NOT NULL CHECK (cardinality(highlights) = 3),
   model      text NOT NULL,
   created_at timestamptz NOT NULL DEFAULT now(),

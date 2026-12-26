@@ -31,7 +31,7 @@ While changing code, run `npm run dev:server` and `npm run dev:web` in two termi
 | `npm run test:contract` | Calls the API and the live feed and checks each answer (needs the database) |
 | `npm run test:clients` | Connects 50 fans and fails if any ball is missed, repeated, out of order or over 1 second late |
 | `npm run test:screens` | Opens the built app in a browser at phone size: layout, lost network, opening offline, keyboard, accessibility (needs the database, `npm run build`, and once `npx playwright install chromium`) |
-| `npm run try:commentary` | Asks Gemini for a few lines and shows which ones pass our checks. Needs `GEMINI_API_KEY`, no database. |
+| `npm run try:commentary` | Asks Gemini for about 34 lines and 4 innings summaries, and shows which ones pass our checks. Sends two requests. Needs `GEMINI_API_KEY`, no database. |
 | `npm run build` | Builds the web app into `web/dist` |
 
 ## Folders
@@ -116,7 +116,7 @@ The AI is Google's Gemini, on its free tier. Without a `GEMINI_API_KEY` the app 
 
 **Commentary.** The demo replays 8 simulated matches, so each ball needs only one line, ever. A background job sends Gemini 20 balls at a time, ahead of the match, with only the names and what happened. `ai/lineCheck.ts` then refuses a line that has another number, an unknown name, a different result, a shot or a place, and the ball keeps a line made by code. Good lines are kept in the database and in memory, so a ball never waits for the AI. Each ball carries its line as `commentary: {"text","source"}`, where `source` is `ai` or `template`. The instructions are in `ai/commentaryPrompt.ts`. Raising their version number has every line written again, and each ball keeps its older line until a new one passes the check.
 
-**Innings summary.** The ball that ends an innings also carries `inningsSummary: {"text","highlights","source"}`, with 3 highlights. Our code works out the facts and writes them as sentences (`ai/summary.ts`). The AI may only reword them, with the same numbers in the same order and the same names, or our own sentences are used.
+**Innings summary.** The ball that ends an innings also carries `inningsSummary: {"text","highlights","source"}`, with 3 highlights. Our code works out the facts and writes them as sentences (`ai/summary.ts`). The AI may only reword the score and the highlights, with the same numbers and names in the same order, or our own sentences are used. It is never given the result: who won is always written by our code.
 
 **Known limits.** The commentary check looks at words, not meaning. It would miss a line that swaps the batter and the bowler. For the first minutes after the key is added, some balls still have a template line.
 
