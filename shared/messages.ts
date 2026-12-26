@@ -86,7 +86,7 @@ export interface ChatMessage {
   createdAt: string;
 }
 
-/** Sent to every live fan of the match, including the one who wrote it. */
+/** Sent to every connected fan of the match, including the one who wrote it. */
 export interface ChatEvent {
   type: 'chat';
   message: ChatMessage;
@@ -98,7 +98,7 @@ export interface LeaderboardMessage {
   matchId: string;
   /** The ball that ended the over. */
   ballSeq: number;
-  /** The best 50 fans. GET /api/matches/:id/leaderboard has everyone. */
+  /** The best 50 fans. GET /api/matches/:id/leaderboard has more. */
   leaderboard: LeaderboardEntry[];
 }
 
