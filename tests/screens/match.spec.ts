@@ -18,7 +18,7 @@ test.beforeEach(async ({ page }) => {
 
 test('the whole scoreboard and the newest ball fit on a small phone', async ({ page }) => {
   await expect(page.getByText('Live simulation')).toBeInViewport({ ratio: 1 });
-  for (const part of ['.teams', '.numbers', '.players', '.bowler', '.latest', '.tabs']) {
+  for (const part of ['.team', '.total', '.players', '.bowler', '.latest', '.boundary-board', '.tabs']) {
     await expect(page.locator(part)).toBeInViewport({ ratio: 1 });
   }
   await expect(page.locator('.ball').first()).toBeInViewport({ ratio: 1 });
@@ -45,7 +45,7 @@ test('a phone that loses its network shows every ball it missed', async ({ page 
 
   isOffline = true;
   await expect(page.getByText('Reconnecting…')).toBeVisible();
-  await expect(page.locator('.numbers')).toBeVisible();
+  await expect(page.locator('.total')).toBeVisible();
   await page.waitForTimeout(6_000);
   isOffline = false;
 

@@ -1,18 +1,21 @@
 import { useEffect, useState } from 'react';
 import type { BallMessage } from '../../../shared/messages.ts';
 import { BallMarker } from './BallMarker.tsx';
+import { BoundaryBoard } from './BoundaryBoard.tsx';
 import {
   battersInOrder,
   battingFigures,
   bowlingFigures,
   inningsOf,
+  momentOf,
   nextOnStrike,
   scoreSentence,
   situation,
 } from './scorecard.ts';
+import { Stadium } from './Stadium.tsx';
 
 interface Props {
-  /** Null while loading. The board then hangs empty, at the same size. */
+  /** Null while loading. The board is then empty, at the same size. */
   ball: BallMessage | null;
   /** Null until the earlier balls have loaded. */
   balls: BallMessage[] | null;
@@ -22,38 +25,28 @@ interface Props {
 /** The scoreboard. It stays on screen on every tab. */
 export function Board({ ball, balls, isLost }: Props) {
   const innings = ball && balls ? inningsOf(balls, ball) : null;
-  const isBoundary = ball?.runs === 4 || ball?.runs === 6;
-  const [overs, ballsInOver] = ball?.score.overs.split('.') ?? ['', ''];
+  const moment = ball?.isWicket ? 'wicket' : ball && momentOf(ball) ? 'big' : undefined;
 
   return (
-    <section className="board" aria-label="Scoreboard">
-      {/* A new key starts the red flash again, even for two wickets in a row. */}
-      {ball?.isWicket && <span key={ball.seq} className="wicket-flash" />}
+    <section className="board" aria-label="Scoreboard" data-moment={moment}>
+      <Stadium />
       {ball && <p className="sr-only">{scoreSentence(ball)}</p>}
 
-      <p className="teams">
-        <strong>{ball?.battingTeam ?? 'Loading the match…'}</strong>
-        {ball && (
-          <span>
-            v {ball.bowlingTeam}, {ball.innings === 1 ? '1st' : '2nd'} innings
-          </span>
-        )}
-      </p>
-
-      <div className="numbers" aria-hidden="true">
-        <Plates
-          key={isBoundary ? ball?.seq : 'still'}
-          label="Total"
-          value={ball?.score.runs}
-          slots={3}
-          flips={isBoundary}
-        />
-        <Plates label="Wickets" value={ball?.score.wickets} slots={2} />
-        <div className="overs">
-          <Plates label="Overs" value={overs} slots={2} />
-          <span className="point">.</span>
-          <Plates value={ballsInOver} slots={1} />
-        </div>
+      <div className="score" aria-hidden="true">
+        <p className="team">{ball?.battingTeam ?? 'Loading the match…'}</p>
+        {/* A new key plays the pop again, even for two boundaries in a row. */}
+        <p key={moment ? ball?.seq : 'still'} className="total">
+          {ball ? ball.score.runs : '–'}
+          <span>/{ball ? ball.score.wickets : '–'}</span>
+        </p>
+        <p className="overs">
+          {ball && (
+            <>
+              <b>{ball.score.overs}</b> overs, {ball.innings === 1 ? '1st' : '2nd'} innings
+              <br />v {ball.bowlingTeam}
+            </>
+          )}
+        </p>
       </div>
 
       <div className="players">
@@ -76,29 +69,9 @@ export function Board({ ball, balls, isLost }: Props) {
         </ol>
         {isLost ? <LostNotice key={ball?.seq} /> : <p>{ball && situation(ball)}</p>}
       </div>
+
+      <BoundaryBoard ball={ball} innings={innings ?? []} />
     </section>
-  );
-}
-
-interface PlatesProps {
-  label?: string;
-  value: string | number | undefined;
-  slots: number;
-  flips?: boolean;
-}
-
-/** A number on hanging plates, one digit each. Unused hooks stay empty, so nothing ever moves. */
-function Plates({ label, value, slots, flips = false }: PlatesProps) {
-  const digits = String(value ?? '').padStart(slots, ' ').split('');
-  return (
-    <div className={flips ? 'plates flips' : 'plates'}>
-      <div className="hooks">
-        {digits.map((digit, place) => (
-          <span key={place} className={digit === ' ' ? 'plate empty' : 'plate'}>{digit}</span>
-        ))}
-      </div>
-      {label}
-    </div>
   );
 }
 

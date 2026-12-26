@@ -1,6 +1,6 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
-import '@fontsource/khand/latin-600.css';
+import '@fontsource/barlow-condensed/latin-800-italic.css';
 import { App } from './App.tsx';
 import './index.css';
 

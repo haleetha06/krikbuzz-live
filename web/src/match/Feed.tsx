@@ -2,11 +2,12 @@ import { useState } from 'react';
 import type { BallMessage } from '../../../shared/messages.ts';
 import { endsInnings, endsOver } from '../../../shared/predictions.ts';
 import { BallMarker } from './BallMarker.tsx';
-import { count, missedSummary, situation, totalRuns } from './scorecard.ts';
+import { count, groupByOver, missedSummary, situation, type Over } from './scorecard.ts';
 
-const PAGE = 30;
-/** Drawing more rows than this at once would make a cheap phone stutter. */
-const MOST_AT_ONCE = 300;
+/** How many overs to show at first, and to add each time. */
+const PAGE = 5;
+/** Drawing more than this at once would make a cheap phone stutter. */
+const MOST_AT_ONCE = 50;
 
 interface Props {
   /** Null while loading. */
@@ -20,10 +21,13 @@ export function Feed({ balls, missed, onDismissMissed }: Props) {
   const [limit, setLimit] = useState(PAGE);
   if (!balls) return <p role="status" className="quiet">Loading the last few overs…</p>;
 
-  // Show every ball the fan missed, without having to ask for older ones.
-  const shown = balls.slice(-Math.max(limit, Math.min(missed.length, MOST_AT_ONCE))).reverse();
-  const wasMissed = ({ seq }: BallMessage) =>
-    missed.length > 0 && seq >= missed[0].seq && seq <= missed[missed.length - 1].seq;
+  // The first over we loaded may be cut in half, so leave it out unless it starts at ball 1.
+  const overs = groupByOver(balls).filter((over, place) => place > 0 || over.balls[0].ball === 1);
+  const firstMissed = missed[0]?.seq ?? Infinity;
+  const lastMissed = missed.at(-1)?.seq ?? 0;
+  // Show every over the fan missed, without having to ask for older ones.
+  const missedOvers = overs.filter((over) => over.balls.at(-1)!.seq >= firstMissed).length;
+  const shown = overs.slice(-Math.max(limit, Math.min(missedOvers, MOST_AT_ONCE))).reverse();
   return (
     <>
       {missed.length > 0 && (
@@ -33,54 +37,54 @@ export function Feed({ balls, missed, onDismissMissed }: Props) {
         </div>
       )}
       <ol className="feed" aria-label="Ball by ball, newest first">
-        {shown.map((ball) => (
-          <Ball key={ball.seq} ball={ball} balls={balls} wasMissed={wasMissed(ball)} />
+        {shown.map((over) => (
+          <OverCard
+            key={over.balls[0].seq}
+            over={over}
+            wasMissed={({ seq }) => seq >= firstMissed && seq <= lastMissed}
+          />
         ))}
       </ol>
-      {balls.length > shown.length && (
+      {overs.length > shown.length && (
         <button type="button" className="text-button" onClick={() => setLimit(shown.length + PAGE)}>
-          Show older balls
+          Show older overs
         </button>
       )}
     </>
   );
 }
 
-interface BallProps {
-  ball: BallMessage;
-  balls: BallMessage[];
-  wasMissed: boolean;
+interface OverCardProps {
+  over: Over;
+  wasMissed: (ball: BallMessage) => boolean;
 }
 
-function Ball({ ball, balls, wasMissed }: BallProps) {
+function OverCard({ over: { balls, runs }, wasMissed }: OverCardProps) {
+  const newest = balls[balls.length - 1];
   return (
-    <li className={wasMissed ? 'was-missed' : undefined}>
-      {endsOver(ball) && <OverEnd ball={ball} balls={balls} />}
-      <div className={ball.isWicket ? 'ball is-wicket' : 'ball'}>
-        <span className="ball-number">
-          <span className="sr-only">Ball </span>
-          {ball.over - 1}.{ball.ball}
+    <li className="card">
+      <p className="over-title">
+        <strong>{endsInnings(newest) ? situation(newest) : `Over ${newest.over}`}</strong>
+        <span>
+          {count(runs, 'run')}
+          {!endsOver(newest) && ' so far'}
         </span>
-        <BallMarker ball={ball} />
-        <p>{ball.commentary.text}</p>
-      </div>
+        <span>
+          {newest.score.runs}/{newest.score.wickets}
+        </span>
+      </p>
+      <ol>
+        {balls.toReversed().map((ball) => (
+          <li key={ball.seq} className={wasMissed(ball) ? 'ball was-missed' : 'ball'}>
+            <span className="ball-number">
+              <span className="sr-only">Ball </span>
+              {ball.over - 1}.{ball.ball}
+            </span>
+            <BallMarker ball={ball} />
+            <p className={ball.isWicket ? 'is-wicket' : undefined}>{ball.commentary.text}</p>
+          </li>
+        ))}
+      </ol>
     </li>
-  );
-}
-
-/** Sits above the last ball of an over, because the newest is on top. */
-function OverEnd({ ball, balls }: { ball: BallMessage; balls: BallMessage[] }) {
-  const over = balls.filter(
-    (other) =>
-      other.run === ball.run && other.innings === ball.innings && other.over === ball.over,
-  );
-  return (
-    <p className="over-end">
-      <strong>{endsInnings(ball) ? situation(ball) : `Over ${ball.over}`}</strong>
-      <span>{count(totalRuns(over), 'run')}</span>
-      <span>
-        {ball.battingTeam} {ball.score.runs}/{ball.score.wickets}
-      </span>
-    </p>
   );
 }
