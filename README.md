@@ -66,7 +66,7 @@ While changing code, run `npm run dev:server` and `npm run dev:web` in two termi
 | `POST /api/matches/:id/chat` `{text}` | 201 `{"message"}`. 400 if empty or over 300 characters, 401 without a token, 422 if abusive, 429 after 5 messages in 10 seconds. |
 | `POST /api/matches/:id/predictions` `{innings,over,bucket}` | 201 `{"prediction"}`. `bucket` is `0-5`, `6-10` or `11+`. 409 if the over has started or you already predicted it. Needs a login. |
 | `GET /api/matches/:id/predictions` | `{"predictions":[...]}`, your own newest 20. Needs a login. |
-| `GET /api/matches/:id/leaderboard` | `{"leaderboard":[{"rank","userId","name","points"}]}`, best first |
+| `GET /api/matches/:id/leaderboard` | `{"leaderboard":[{"rank","userId","name","points"}]}`, best first, up to 500. Send a token to get your own row too if you are further down. |
 | `POST /api/matches/:id/simulate` `{balls}` | Admin only. Plays 1 to 36 balls at once. 401 without a token, 403 for a fan. |
 
 Send the token as `Authorization: Bearer <token>`. Everyone who signs up is a fan. The only admin is the account in the server's `ADMIN_EMAIL` and `ADMIN_PASSWORD` settings.

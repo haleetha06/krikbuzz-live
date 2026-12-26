@@ -202,6 +202,11 @@ describe('scoring an over', () => {
 });
 
 describe('the leaderboard', () => {
+  it('can be read by a guest, or with an old token', async () => {
+    expect((await call('GET', '/matches/demo/leaderboard')).status).toBe(200);
+    expect((await call('GET', '/matches/demo/leaderboard', 'not-a-real-token')).status).toBe(200);
+  });
+
   it('answers 404 for an unknown match', async () => {
     expect((await call('GET', '/matches/nope/leaderboard')).status).toBe(404);
   });

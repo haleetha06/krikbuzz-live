@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { LeaderboardEntry, LeaderboardResponse } from '../../../shared/api.ts';
 import { useSession } from '../account/session.tsx';
-import { callApi } from '../api.ts';
 import type { LiveMatch } from '../match/useMatch.ts';
 import { LoadProblem } from './LoadProblem.tsx';
 
@@ -13,7 +12,7 @@ interface Props {
 }
 
 export default function LeadersTab({ matchId, live }: Props) {
-  const { user } = useSession();
+  const { user, callAsFan } = useSession();
   const { subscribe, liveCount } = live;
   const [leaders, setLeaders] = useState<LeaderboardEntry[] | null>(null);
   const [failed, setFailed] = useState(false);
@@ -21,14 +20,15 @@ export default function LeadersTab({ matchId, live }: Props) {
 
   useEffect(() => {
     let cancelled = false;
-    callApi<LeaderboardResponse>(`/api/matches/${matchId}/leaderboard`).then(
+    // With a token, the answer includes this fan's own row even when they are not near the top.
+    callAsFan<LeaderboardResponse>(`/api/matches/${matchId}/leaderboard`).then(
       ({ leaderboard }) => !cancelled && setLeaders(leaderboard),
       () => !cancelled && setFailed(true),
     );
     return () => {
       cancelled = true;
     };
-  }, [matchId, liveCount, attempt]);
+  }, [callAsFan, matchId, liveCount, attempt]);
 
   // A live update holds the best 50. A fan further down keeps their row until the next load.
   useEffect(
