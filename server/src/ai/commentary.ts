@@ -69,6 +69,16 @@ export class CommentaryBook {
     return [...found];
   }
 
+  /** How many balls have an AI line, and how many will keep their template line. */
+  progress(): string {
+    const entries = [...this.entries.values()].flat();
+    const written = entries.filter(({ commentary }) => commentary.source === 'ai').length;
+    const givenUp = entries.filter(
+      ({ commentary, refused }) => commentary.source !== 'ai' && refused >= MAX_REFUSED,
+    ).length;
+    return `${written} of ${entries.length} balls have an AI line, ${givenUp} keep their template line`;
+  }
+
   private entry({ scriptId, ballNo }: BallId): Entry {
     const entry = this.entries.get(scriptId)?.[ballNo - 1];
     if (!entry) throw new Error(`There is no ball ${ballNo} in script ${scriptId}`);

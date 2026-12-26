@@ -89,6 +89,7 @@ describe('the commentary book', () => {
     book.offer(first, 'bad');
     book.offer(first, 'bad');
     expect(book.nextToWrite({ run: 1, ballNo: 0 }, 1)[0].ballNo).toBe(2);
+    expect(book.progress()).toBe(`0 of ${total} balls have an AI line, 1 keep their template line`);
   });
 
   it('gives the AI no score, so it cannot misquote one', () => {

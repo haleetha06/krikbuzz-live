@@ -97,7 +97,7 @@ export interface LeaderboardEntry {
   points: number;
 }
 
-/** Every fan with a scored prediction, best first. */
+/** The best 500 fans, best first. A logged-in fan further down gets their own row at the end. */
 export interface LeaderboardResponse {
   leaderboard: LeaderboardEntry[];
 }

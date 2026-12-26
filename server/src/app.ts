@@ -12,6 +12,7 @@ import type { BallStore } from './db/balls.ts';
 import { ChatStore } from './db/chat.ts';
 import type { PredictionStore } from './db/predictions.ts';
 import type { UserStore } from './db/users.ts';
+import { addressKey } from './clientAddress.ts';
 import { HttpError } from './httpError.ts';
 import type { MatchHub } from './realtime/hub.ts';
 import { askRoutes } from './routes/ask.ts';
@@ -24,8 +25,11 @@ import { simulateRoutes } from './routes/simulate.ts';
 
 const WEB_DIR = path.resolve(import.meta.dirname, '../../web/dist');
 
-/** Far more than the app ever needs, but it stops one address from flooding the small server. */
-const MAX_REQUESTS_PER_MINUTE = 1_200;
+/**
+ * Stops one address from flooding the small server. A whole office, or 50 test clients that each
+ * ask once a second (3,000 a minute), can share one address, so there is room for them.
+ */
+const MAX_REQUESTS_PER_MINUTE = 6_000;
 const MAX_LOGINS_PER_MINUTE = 300;
 
 interface AppOptions {
@@ -61,7 +65,7 @@ export function createApp(options: AppOptions): express.Express {
   app.use('/api', limitPerMinute(MAX_REQUESTS_PER_MINUTE));
   app.use('/api/auth', limitPerMinute(MAX_LOGINS_PER_MINUTE), authRoutes(users, tokens));
   app.use('/api/matches', matchRoutes(options));
-  app.use('/api/matches', predictionRoutes({ loggedIn, predictions, leaderboards }));
+  app.use('/api/matches', predictionRoutes({ loggedIn, tokens, predictions, leaderboards }));
   app.use(
     '/api/matches/:id/chat',
     chatRoutes({ chat: new ChatStore(pool), hubs, loggedIn, gemini }),
@@ -104,7 +108,14 @@ export function createApp(options: AppOptions): express.Express {
 
 function limitPerMinute(limit: number) {
   const message: ErrorResponse = { error: 'Too many requests. Try again in a minute.' };
-  return rateLimit({ windowMs: 60_000, limit, message, standardHeaders: true, legacyHeaders: false });
+  return rateLimit({
+    windowMs: 60_000,
+    limit,
+    keyGenerator: addressKey,
+    message,
+    standardHeaders: true,
+    legacyHeaders: false,
+  });
 }
 
 /** express.json() throws this when a body is too long or is not JSON. */

@@ -17,6 +17,8 @@ export class MatchHub {
   private readonly store: BallStore;
   /** Each live fan, with the last seq they already had when they joined. */
   private readonly live = new Map<WebSocket, number>();
+  /** Every connected fan, including those still being sent the balls they missed. */
+  private readonly connected = new Set<WebSocket>();
 
   private readonly ballListeners: ((ball: BallMessage) => void)[] = [];
 
@@ -81,10 +83,10 @@ export class MatchHub {
     for (const listener of this.ballListeners) listener(ball);
   }
 
-  /** Sends a message that is not a ball, such as chat, to every live fan. It is not replayed. */
+  /** Sends a message that is not a ball, such as chat, to every connected fan. It is not replayed. */
   send(message: Exclude<ServerMessage, BallMessage>): void {
     const text = JSON.stringify(message);
-    for (const socket of this.live.keys()) sendOrCutOff(socket, text);
+    for (const socket of this.connected) sendOrCutOff(socket, text);
   }
 
   /** Sends a fan every ball after `since`, in order, and then keeps them live. */
@@ -101,6 +103,11 @@ export class MatchHub {
       truncated: sentUpTo > since,
     };
     socket.send(JSON.stringify(history));
+    this.connected.add(socket);
+    socket.once('close', () => {
+      this.connected.delete(socket);
+      this.live.delete(socket);
+    });
 
     while (socket.readyState === socket.OPEN) {
       const missed = this.recent.after(sentUpTo);
@@ -109,7 +116,6 @@ export class MatchHub {
         // and joining the live list. That is why no ball is lost, repeated or out of order.
         missed.forEach((text) => socket.send(text));
         this.live.set(socket, sentUpTo);
-        socket.once('close', () => this.live.delete(socket));
         return;
       }
 

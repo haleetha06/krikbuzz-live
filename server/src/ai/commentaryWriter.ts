@@ -51,11 +51,12 @@ export function startCommentaryWriter(options: WriterOptions): () => void {
 
 async function run(options: WriterOptions, stopping: AbortSignal): Promise<void> {
   const { pool, gemini, book, position, pauseMs = PAUSE_MS } = options;
+  console.log(`Commentary started: ${book.progress()}`);
   while (!stopping.aborted) {
     let pause = pauseMs;
     try {
       const balls = book.nextToWrite(await position(), BALLS_PER_REQUEST);
-      if (balls.length === 0) return console.log('Every ball has its commentary');
+      if (balls.length === 0) return console.log(`Commentary finished: ${book.progress()}`);
       const lines = await askForLines(gemini, balls);
       if (stopping.aborted) return;
       for (const [index, ball] of balls.entries()) {
@@ -66,7 +67,7 @@ async function run(options: WriterOptions, stopping: AbortSignal): Promise<void>
       }
     } catch (error) {
       if (stopping.aborted) return;
-      console.error('Commentary paused:', (error as Error).message);
+      console.error(`Commentary paused, ${(error as Error).message}: ${book.progress()}`);
       pause = Math.max(pauseMs, RETRY_MS);
     }
     await wait(pause, undefined, { signal: stopping }).catch(() => undefined);
