@@ -4,6 +4,8 @@ A phone-first live match centre for **simulated** cricket matches. Every match, 
 
 A demo match never stops: a new ball every 2.5 seconds reaches every connected fan, with a line of commentary. Fans can predict the next over, climb a live leaderboard, talk in a moderated chat and "Ask the match".
 
+[ARCHITECTURE.md](ARCHITECTURE.md) explains how it works, what would break first with 100,000 fans, and what has not been measured yet.
+
 ## Run it on your computer
 
 You need Node 24 and a Postgres database.

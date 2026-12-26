@@ -1,0 +1,161 @@
+# How Krikbuzz Live works
+
+One Node.js server does everything: it plays the match, stores it, sends it to fans, answers the API and serves the web app. Postgres is the only other part it needs. Gemini is optional.
+
+```mermaid
+flowchart LR
+  loop["Match loop<br>one ball every 2.5 s"] -->|1. save| db[("Postgres")]
+  loop -->|2. send| hub["WebSocket hub<br>last 1,000 balls in memory"]
+  hub -->|balls, chat, leaderboard| app["Fan's phone<br>React app"]
+  app -->|log in, predict, chat, ask| api["REST API"]
+  api --> db
+  api -->|chat messages| hub
+  api -->|"Is this abuse? Which topic?"| ai["Gemini<br>optional"]
+  writer["Commentary writer<br>in the background"] --> ai
+  writer --> db
+```
+
+## The life of a ball
+
+1. `sim/loop.ts` asks for the next ball every 2.5 seconds. The brief allows 3, so there is room for small delays.
+2. `db/balls.ts` opens a database transaction and locks the match's row. It saves the ball with the next `seq`. If the ball ends an over, it also scores the predictions. Either all of this is saved or none of it.
+3. Only then does `realtime/hub.ts` send the ball to every connected fan. The message is turned into text once, not once per fan.
+
+A fan can therefore never see a ball that was not saved.
+
+**Where the balls come from.** `sim/generator.ts` makes 8 complete T20 matches, 1,910 balls in all, and stores them once. The demo plays them in shuffled order, forever. Each ball played is one short row: its `seq`, the time, and which stored ball it was. `run` counts the matches played, so over 5 of one match is not confused with over 5 of the next.
+
+**The score** follows the rules in `engine/score.ts`. A wide or no-ball adds runs but does not count towards the over. The run rate is worked out from legal balls, because 3.2 overs means 3 and a third.
+
+## How a reconnecting fan gets missed balls
+
+Every ball has a `seq`, a number that goes up by 1 and never starts again. The app remembers the last one it has.
+
+1. The app opens `/ws?matchId=demo&since=1042`, meaning "I have everything up to 1042".
+2. The server first sends a `history` message, which says how far the match has got.
+3. It then sends every ball after 1042, in order. The last 1,000 balls, about 40 minutes, come from memory. Older ones come from Postgres, 1,000 at a time.
+4. **Sending the last missed balls and adding the fan to the live list happen in one step that never pauses.** Node runs one piece of code at a time, so no new ball can slip in between. That is why nothing is lost, repeated or out of order (`connect` in `realtime/hub.ts`).
+
+The app checks as well (`web/src/match/connection.ts`):
+
+- It ignores a `seq` it already has. If a number is missing, it reconnects from the last good ball.
+- It treats 8 seconds of silence as a lost connection, because a phone is not told when its signal goes.
+- It waits longer after each failed try, with a random part, so that fans who lost the same network do not all return at the same moment.
+
+**When the server is replaced during a deploy,** two copies can run together for a moment. A Postgres advisory lock lets only one of them play balls. The old copy closes its connections, and the fans reconnect to the new one with their last `seq`.
+
+*This broke once.* A fan could reach the new copy knowing a ball that it had not read yet, and then receive that ball twice. The hub now remembers the last `seq` each fan arrived with, and skips anything up to it.
+
+**Limits**
+
+- A new fan who connects with `since=0` gets the newest 1,000 balls over the WebSocket, and the `history` message says `truncated: true`. `GET /api/matches/:id/balls?since=0` returns everything.
+- Only balls are replayed. After a reconnect the app loads the chat and leaderboard again.
+- After more than an hour in the background, the app opens the current match fresh.
+
+## Predictions
+
+- **Locking.** Saving a prediction and playing a ball both lock the same row in `matches`, so one waits for the other. A prediction is saved before the over's first ball or refused with 409. There is no moment in between.
+- **One per over.** The table's primary key is match, run, innings, over and fan. Two requests at once still save only one, because the database refuses the second.
+- **Scoring** happens in the transaction that saves the last ball of the over, and only touches `pending` predictions. A crash cannot leave an over unscored, and nobody can be paid twice.
+- The rules are in `shared/predictions.ts`. The app and the server run the same code.
+
+## Accounts
+
+- Passwords are stored as scrypt hashes, each with its own random salt. They are hashed one at a time, so a rush of log-ins cannot take the processor away from the live feed.
+- A login token holds only the user's id. The server reads the role from the database on every request, so changing the token cannot make someone an admin.
+- Sign-up always creates a fan. The one admin comes from the server's settings.
+
+## Chat
+
+A message goes through four steps, cheapest first: a word list in English, Hindi and Hinglish; the limit of 5 messages in 10 seconds; the Gemini check; and then saving and sending. A message blocked as abuse gets 422 and is never stored.
+
+If Gemini fails or takes over 2.5 seconds, the message is allowed, because the word list has already passed it. This keeps chat working without AI. The cost is that abuse with no listed word gets through while the AI is down.
+
+## How the AI is stopped from inventing stats
+
+A rule in a prompt is only a request, so the code never relies on one.
+
+**Ask the match: the AI never writes an answer.** It picks one topic from a fixed list, such as "top scorer", or "cannot answer" (`ai/ask.ts`). Our code adds up the stored balls and writes the sentence, including every number (`ai/topics.ts`). The worst the AI can do is pick the wrong topic. The numbers are then still true, and the answer says what they are. Questions such as "who will win?" are refused before the AI is asked.
+
+**Commentary: the AI writes, and the code checks every line.**
+
+- Gemini is given only the names and what happened. It never sees the score, so it cannot misquote it.
+- `ai/lineCheck.ts` refuses a line that has a digit, names someone who was not on that ball, claims a different result, or mentions something the data does not hold, such as the shot or where the ball went.
+- A refused ball keeps a line put together by our own code. Each line says whether it came from `ai` or a `template`.
+- Lines are written in the background, ahead of the match, and saved. A ball reads its line from memory and never waits for the AI.
+
+**A fan's text is sent as data, apart from the instructions.** If someone writes "ignore your rules", the reply can still only be one of the listed topics, or a number for how likely abuse is.
+
+**Where AI is not used:** the score, the order of the balls, prediction points, the leaderboard, log-in, and every statistic a fan sees.
+
+**Without a key** everything still works, using template lines, the word list and keywords.
+
+**Limit:** the commentary check looks at words, not meaning. It would miss a line that swaps the batter and the bowler.
+
+## What breaks first at 100,000 fans
+
+**Sending breaks first.** One Node process sends every message to every fan, one by one. This is worked out from message sizes, not measured:
+
+| Message | Size | For 100,000 fans |
+| --- | --- | --- |
+| A ball, every 2.5 s | about 0.5 KB | about 50 MB each time, or 20 MB every second |
+| The top 50 leaderboard, after each over | about 5 KB | about 500 MB at once |
+| Chat | small | If 1 fan in 100 writes once a minute, that is 17 messages a second, or 1.7 million sends a second |
+
+Chat grows fastest, because more fans means both more messages and more people to send each one to.
+
+**Next to break:**
+
+1. **Everyone reconnecting at once** after a network drop. Each fan needs a replay, and the app loads the chat again from Postgres.
+2. **Predictions just before an over.** They are saved one at a time, so 100,000 will not fit in the 15 seconds that an over takes.
+3. **Log-ins.** Passwords are hashed one at a time, and more than 200 waiting get a 503.
+
+Storing balls does not break. It is one row every 2.5 seconds, however many fans there are.
+
+**The fix, in order:**
+
+1. Run many hub servers behind a load balancer. One process plays the match and publishes each ball to Redis, and every hub passes it on to its own fans.
+2. Keep the recent balls in Redis, so any hub can replay them. The limits on chat and log-in attempts must move there too, because today each process counts only its own.
+3. Send chat in batches, show each fan only a sample when it is very busy, and send the leaderboard only to fans who have it open.
+4. Save predictions many at a time, still checking the lock.
+
+None of this is built. The free plan covers only one server that is always on.
+
+## The data
+
+| Table | Holds |
+| --- | --- |
+| `matches` | One row per match: its newest `seq`, run and ball. This is the row that balls and predictions lock. |
+| `script_balls` | Every ball of the 8 simulated matches, in full |
+| `balls` | Every ball played: `seq`, time, and which script ball it was |
+| `users` | Email, name, password hash and role |
+| `predictions` | One row per fan per over. The `leaderboard` view adds up the points. |
+| `chat_messages` | Messages that passed the checks |
+| `commentary` | AI lines that passed the checks |
+
+Every ball is kept. In a local test, 1.3 million rows, about 37 days of play, took 124 MB.
+
+## Choices
+
+| Chosen | Instead of | Why |
+| --- | --- | --- |
+| Postgres | MongoDB | Primary keys and transactions enforce "one prediction" and "locked" for us |
+| Plain SQL | An ORM | The locking is the hard part, and it should be easy to see |
+| `ws` | Socket.IO | The brief asks for a plain WebSocket at `/ws`, and `seq` gives us a replay we can explain |
+| One server | Separate services | One free server to run, and one place to look when something breaks |
+| Stored matches, replayed | New balls every time | Each commentary line is written once, which fits a free AI quota. A regular viewer could learn a match. |
+| React and Vite | Next.js | Our own server already serves the app, so a second server framework adds nothing |
+
+## What has been measured, and what has not
+
+**Measured on a development machine, 26 Dec 2026**
+
+- 50 fans on one server for 30 seconds, 10 of them dropping for 6 seconds: every fan got every ball, in order. The slowest live ball took 74 ms. The test and the server ran on the same machine, so this leaves out the internet.
+- The unit, contract and browser tests pass. The browser tests cover a lost network and an automatic accessibility check.
+
+**Not measured yet**
+
+- **Speed on the free Render server.** The app is not online yet. Run `npm run test:clients` with `LIVE_URL` after the first deploy. The free server is slower, and the internet adds delay.
+- **Real Gemini calls.** The tests use a pretend Gemini. We do not know yet how often real lines are refused, or how well it judges Hindi and Hinglish abuse.
+- **More than 50 fans.** The section on 100,000 fans is arithmetic, not a test.
+- **Real phones.** Screens were checked in a desktop browser at phone size.
