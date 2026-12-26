@@ -28,7 +28,7 @@ export function MatchScreen({ matchId }: { matchId: string }) {
   const isWide = useIsWide();
   const [chosenTab, setTab] = useState<Tab>('live');
 
-  const { lastBall, balls, failed, missed, liveCount, isLive } = live;
+  const { lastBall, balls, failed, missed, liveCount, isLive, isSaved } = live;
   // On a laptop the feed is always on the left, so it needs no tab.
   const tab = isWide && chosenTab === 'live' ? 'predict' : chosenTab;
   const tabs = Object.entries(TABS).filter(([value]) => !isWide || value !== 'live');
@@ -55,14 +55,16 @@ export function MatchScreen({ matchId }: { matchId: string }) {
       </header>
 
       <main>
-        <Board ball={lastBall} balls={balls} isLost={liveCount > 0 && !isLive} />
+        <Board ball={lastBall} balls={balls} isLost={liveCount > 0 && !isLive} isSaved={isSaved} />
         <p className="sr-only" aria-live="polite">{spoken}</p>
         {isWide && <div className="feed-column" tabIndex={0}>{feed}</div>}
         <Tabs.Content className="panel" value={tab}>
           <Suspense fallback={<p role="status" className="quiet">Loading…</p>}>
             {tab === 'live' && feed}
             {tab === 'predict' &&
-              (lastBall ? (
+              (isSaved ? (
+                <p className="quiet">You can predict again when you are back online.</p>
+              ) : lastBall ? (
                 <PredictTab lastBall={lastBall} balls={balls ?? []} {...predictions} />
               ) : (
                 <p className="quiet">Predictions open when the match has loaded.</p>

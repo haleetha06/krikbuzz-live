@@ -3,6 +3,7 @@ import type { BallsResponse, Match, MatchesResponse } from '../../../shared/api.
 import type { BallMessage } from '../../../shared/messages.ts';
 import { callApi } from '../api.ts';
 import { MatchConnection, type OtherMessage } from './connection.ts';
+import { readScorecard, saveScorecard } from './savedScorecard.ts';
 
 /** Enough for the whole current match, which is at most about 280 balls. */
 const BALLS_TO_LOAD = 300;
@@ -12,6 +13,8 @@ const BALLS_TO_KEEP = 1_500;
 const HIDDEN_MS = 2 * 60_000;
 /** After longer than this, a fan wants the match on now, not thousands of old balls. */
 const TOO_LONG_MS = 60 * 60_000;
+/** How often to look for the live match while showing a saved scorecard. */
+const OFFLINE_RETRY_MS = 5_000;
 
 export interface MatchState {
   match: Match | null;
@@ -20,6 +23,8 @@ export interface MatchState {
   /** The newest ball. It is known before the earlier ones, so the score can show first. */
   lastBall: BallMessage | null;
   failed: boolean;
+  /** True while showing the scorecard saved on this phone, because the match did not load. */
+  isSaved: boolean;
   isLive: boolean;
   /** How many times we have gone live. Chat and the leaderboard load again when it changes. */
   liveCount: number;
@@ -28,7 +33,8 @@ export interface MatchState {
 }
 
 const EMPTY: MatchState = {
-  match: null, balls: null, lastBall: null, failed: false, isLive: false, liveCount: 0, missed: [],
+  match: null, balls: null, lastBall: null, failed: false, isSaved: false, isLive: false,
+  liveCount: 0, missed: [],
 };
 
 /** Loads a match, keeps it live, and passes on messages that are not balls. */
@@ -42,6 +48,7 @@ export function useMatch(matchId: string) {
     let connection: MatchConnection | null = null;
     let stopped = false;
     let hiddenTimer: ReturnType<typeof setTimeout> | undefined;
+    let offlineTimer: ReturnType<typeof setTimeout> | undefined;
     let hiddenAt = Date.now();
     const update = (change: (old: MatchState) => Partial<MatchState>) => {
       if (!stopped) setState((old) => ({ ...old, ...change(old) }));
@@ -51,7 +58,8 @@ export function useMatch(matchId: string) {
       const { matches } = await callApi<MatchesResponse>('/api/matches');
       const match = matches.find(({ id }) => id === matchId);
       if (!match) throw new Error(`There is no match called ${matchId}`);
-      update(() => ({ match, lastBall: match.lastBall }));
+      // Clears the saved balls, if there were any. They may be from another match.
+      update(() => ({ match, lastBall: match.lastBall, balls: null, isSaved: false }));
 
       const since = Math.max(0, match.lastSeq - BALLS_TO_LOAD);
       const { balls } = await callApi<BallsResponse>(`/api/matches/${matchId}/balls?since=${since}`);
@@ -74,6 +82,17 @@ export function useMatch(matchId: string) {
       connection.start();
     }
 
+    const loadAgain = () => setAttempt((old) => old + 1); // Runs this effect again, from the start.
+
+    /** Shows the saved scorecard, if there is one, and keeps looking for the live match. */
+    function showSaved() {
+      const saved = readScorecard(matchId);
+      if (!saved) return update(() => ({ failed: true }));
+      update(() => ({ ...saved, lastBall: saved.balls.at(-1), isSaved: true }));
+      // The random part stops thousands of fans from all asking at the same moment.
+      if (!stopped) offlineTimer = setTimeout(loadAgain, OFFLINE_RETRY_MS * (1 + Math.random()));
+    }
+
     function handleVisibility() {
       clearTimeout(hiddenTimer);
       if (document.hidden) {
@@ -81,7 +100,7 @@ export function useMatch(matchId: string) {
         hiddenTimer = setTimeout(() => connection?.stop(), HIDDEN_MS);
       } else if (Date.now() - hiddenAt > TOO_LONG_MS) {
         setState(EMPTY);
-        setAttempt((old) => old + 1); // Runs this effect again, from the start.
+        loadAgain();
       } else {
         connection?.start();
       }
@@ -89,17 +108,30 @@ export function useMatch(matchId: string) {
     // The phone knows when it has a network again, so there is no need to wait for the retry.
     const handleOnline = () => connection?.start();
 
-    load().catch(() => update(() => ({ failed: true })));
+    load().catch(showSaved);
     document.addEventListener('visibilitychange', handleVisibility);
     window.addEventListener('online', handleOnline);
     return () => {
       stopped = true;
       clearTimeout(hiddenTimer);
+      clearTimeout(offlineTimer);
       connection?.stop();
       document.removeEventListener('visibilitychange', handleVisibility);
       window.removeEventListener('online', handleOnline);
     };
   }, [matchId, attempt]);
+
+  // Saves the scorecard when the fan leaves: closes the page, reloads it or opens another app.
+  // Not on every ball, so saving never competes with the live score.
+  const { match, balls } = state;
+  useEffect(() => {
+    const save = () => {
+      if (document.hidden && match && balls?.length) saveScorecard(match, balls);
+    };
+    save(); // For balls that arrive while the page is hidden.
+    document.addEventListener('visibilitychange', save);
+    return () => document.removeEventListener('visibilitychange', save);
+  }, [match, balls]);
 
   const retry = useCallback(() => {
     setState((old) => ({ ...old, failed: false }));

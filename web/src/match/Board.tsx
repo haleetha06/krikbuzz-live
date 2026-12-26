@@ -21,10 +21,12 @@ interface Props {
   /** Null until the earlier balls have loaded. */
   balls: BallMessage[] | null;
   isLost: boolean;
+  /** True when this is the scorecard saved on the phone, not the live one. */
+  isSaved: boolean;
 }
 
 /** The scoreboard. It stays on screen on every tab. */
-export function Board({ ball, balls, isLost }: Props) {
+export function Board({ ball, balls, isLost, isSaved }: Props) {
   const innings = ball && balls ? inningsOf(balls, ball) : null;
   const moment = ball?.isWicket ? 'wicket' : ball && momentOf(ball) ? 'big' : undefined;
 
@@ -69,7 +71,13 @@ export function Board({ ball, balls, isLost }: Props) {
             </li>
           ))}
         </ol>
-        {isLost ? <LostNotice key={ball?.seq} /> : <p>{ball && situation(ball)}</p>}
+        {ball && isSaved ? (
+          <OfflineNotice ball={ball} />
+        ) : isLost ? (
+          <LostNotice key={ball?.seq} />
+        ) : (
+          <p>{ball && situation(ball)}</p>
+        )}
       </div>
 
       <BoundaryBoard ball={ball} innings={innings ?? []} />
@@ -118,6 +126,18 @@ function Bowler({ name, innings }: { name: string; innings: BallMessage[] | null
           <span className="sr-only"> overs</span>
         </span>
       )}
+    </p>
+  );
+}
+
+/** Says how old a saved score is, by the time of its last ball. */
+function OfflineNotice({ ball }: { ball: BallMessage }) {
+  const time = new Date(ball.ts).toLocaleString(undefined, {
+    day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit',
+  });
+  return (
+    <p className="lost" role="status">
+      <span className="offline">Offline</span> Score at {time}
     </p>
   );
 }
