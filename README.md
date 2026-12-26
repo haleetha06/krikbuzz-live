@@ -98,12 +98,12 @@ The AI is Google's Gemini, on its free tier. Without a `GEMINI_API_KEY` the app 
 
 ## The screens
 
-- **The look** is a hand-painted scoreboard at a cricket ground. Marigold means a boundary and red means a wicket.
+- **The look** is a cricket ground at night. The score stands between floodlights drawn in code, with no pictures to download. Lime means a boundary or the main action, and red means a wicket. A lit board under the score shows runs by over, and flashes up a four, a six or a wicket.
 - **The score loads first**, then the last 300 balls, then the live connection. Predict, Leaders, Chat and Ask load when they are opened.
 - **Losing the network:** the last score stays, with "Reconnecting…" beside it. The app reconnects with the last `seq` it has. The server sends every missed ball, and the app shows them all at once with a summary, such as "You missed 7 balls: 12 runs, 1 wicket". Eight seconds without a message also counts as lost, because a phone is not told when its signal goes. After more than an hour in the background, the app opens the current match fresh instead.
 - **Screen readers** hear boundaries, wickets and the end of each over. Reading out every ball would never let them finish.
 
-Libraries used on the screens: [Radix Tabs](https://www.radix-ui.com/primitives) (tabs that work with a keyboard) and [Sonner](https://github.com/emilkowalski/sonner) (short messages), both MIT, and the [Khand](https://fontsource.org/fonts/khand) typeface by Indian Type Foundry, under the Open Font License.
+Libraries used on the screens: [Radix Tabs](https://www.radix-ui.com/primitives) (tabs that work with a keyboard) and [Sonner](https://github.com/emilkowalski/sonner) (short messages), both MIT, and the [Barlow Condensed](https://fontsource.org/fonts/barlow-condensed) typeface by The Barlow Project Authors, under the Open Font License.
 
 ## Speed test
 
