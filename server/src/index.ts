@@ -1,9 +1,10 @@
 import { ensureAdmin } from './auth/admin.ts';
-import { createPool } from './db/pool.ts';
+import { createPool, waitForDatabase } from './db/pool.ts';
 import { UserStore } from './db/users.ts';
 import { startServer } from './server.ts';
 
 const pool = createPool();
+await waitForDatabase(pool);
 await ensureAdmin(new UserStore(pool), process.env.ADMIN_EMAIL, process.env.ADMIN_PASSWORD);
 
 const server = await startServer({
