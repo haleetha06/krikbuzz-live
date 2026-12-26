@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { rewordingProblem } from '../../server/src/ai/lineCheck.ts';
+import type { Gemini } from '../../server/src/ai/gemini.ts';
+import { askForSummaries } from '../../server/src/ai/summaryWriter.ts';
 import { inningsFacts, SummaryBook } from '../../server/src/ai/summary.ts';
 import { generateMatch } from '../../server/src/sim/generator.ts';
 
@@ -26,6 +28,32 @@ describe('the check on AI summaries', () => {
 
   it('refuses a result that is turned around', () => {
     expect(rewordingProblem('Banyan Tigers lost by 5 runs.', 'Banyan Tigers won by 5 runs.')).not.toBeNull();
+  });
+});
+
+describe('what the real Gemini wrote in the second trial', () => {
+  const trial = new Map([...scripts].slice(0, 2));
+  const answers = [
+    ['Harbour Kites posted 152/5 from 20.0 overs!', 'Cyril Bandar starred with 67 off 35 balls!', 'Bilal Imli claimed 3/34 in 4.0 overs!', 'Over 18 yielded 20 runs off Alan Jamun!'],
+    ['Banyan Tigers reached 146/5 in 20.0 overs!', 'Yash Peepal led with 38 off 32 balls!', 'Eshan Paal took 2/29 in 4.0 overs!', 'Over 17 leaked 15 runs from Rafiq Jahaaz!'],
+    ['Banyan Tigers managed 167/8 in 20.0 overs!', 'Omkar Tehni hit 37 off 29 balls!', 'Eshan Paal bagged 3/37 in 4.0 overs!', 'Over 20 cost Eshan Paal 15 runs!'],
+    ['Harbour Kites put up 162/7 in 20.0 overs!', 'Mohit Lahar smashed 49 off 24 balls!', 'Suresh Pattha secured 3/19 in 4.0 overs!', 'Over 19 saw Gopal Chandan concede 19 runs!'],
+  ];
+
+  it('is right, so it is used, with calmer full stops', async () => {
+    const book = new SummaryBook(trial);
+    const todo = book.toWrite();
+    const gemini = { write: async () => ({ innings: answers.map((sentences, id) => ({ id, sentences })) }) };
+    const sentences = await askForSummaries(gemini as unknown as Gemini, todo);
+    expect(sentences.flat().join()).not.toContain('!');
+    expect(todo.map((each, index) => book.offer(each, sentences[index]))).toEqual([null, null, null, null]);
+  });
+
+  it('is still refused with a wrong over, bowler or number', () => {
+    const fact = 'The biggest over was over 18, when Alan Jamun gave away 20 runs.';
+    expect(rewordingProblem('Over 17 yielded 20 runs off Alan Jamun.', fact)).toBe('the numbers are different');
+    expect(rewordingProblem('Over 18 yielded 20 runs off Rafiq Jahaaz.', fact)).toBe('"Rafiq" is not in the facts');
+    expect(rewordingProblem('Over 18 yielded 20 runs.', fact)).toBe('the names are different');
   });
 });
 

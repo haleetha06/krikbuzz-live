@@ -1,6 +1,6 @@
 // What we tell the AI about each ball, and how we ask it to write.
 import type { Delivery } from '../../../shared/messages.ts';
-import { eventsOf, type Event } from './lineCheck.ts';
+import { bowlerPlaysAPart, eventsOf, type Event } from './lineCheck.ts';
 
 /** Go up by 1 after changing the instructions. Saved lines are then rewritten, a few at a time. */
 export const COMMENTARY_VERSION = 2;
@@ -55,7 +55,7 @@ export const WORDINGS: Record<Event, Wording> = {
   },
   bye: {
     event: 'a bye', say: ['bye'], shout: 'A bye',
-    examples: ['Rao misses, but they sneak a bye anyway.'],
+    examples: ['Rao sneaks a bye, and every little helps.'],
   },
   'leg-bye': {
     event: 'a leg-bye', say: ['leg-bye'], shout: 'A leg-bye',
@@ -88,11 +88,12 @@ const surname = (name: string) => name.split(' ').at(-1)!;
 /** The AI sees only this about each ball. It is never given the score, so it cannot misquote it. */
 export function factsFor(ball: Delivery, id: number) {
   const batter = surname(ball.batter);
-  const bowler = surname(ball.bowler);
+  // Left out when the bowler did not cause it, so the AI cannot blame or praise the wrong person.
+  const bowler = bowlerPlaysAPart(ball) ? surname(ball.bowler) : undefined;
   const wordings = eventsOf(ball).map((event) => WORDINGS[event]);
   // The exact words to open with, so there is no hint to copy by mistake. Taking turns keeps
   // the lines from sounding the same.
-  const openings = [wordings[0].shout, bowler, batter];
+  const openings = [wordings[0].shout, bowler ?? batter, batter];
   return {
     id,
     batter,
@@ -112,7 +113,8 @@ ${Object.values(WORDINGS).flatMap(({ event, examples }) => examples.map((line) =
 How to write:
 - Begin the line with exactly the words in "startWith".
 - Always use the players' names. Never write "the batter", "the bowler", "the fielder" or "what happened".
-- "batter" is the one batting and "bowler" is the one bowling. Do not mix them up.
+- "batter" is the one batting and "bowler" is the one bowling. Do not mix them up. When there is no "bowler" in the facts, do not mention the bowling.
+- Say more than the bare result. "Sen gives a single to Rao" is too flat.
 - Show feeling: joy for a six, drama for a wicket, a wry smile for a dot ball.
 - Give every line in the list its own verbs and its own shape. Do not repeat the lines above.
 

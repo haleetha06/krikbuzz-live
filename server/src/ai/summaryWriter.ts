@@ -7,18 +7,19 @@ import type { SummaryBook } from './summary.ts';
 /** Few enough to be answered quickly. All 16 innings take 4 requests. */
 const INNINGS_PER_REQUEST = 4;
 
-const INSTRUCTIONS = `You are a much-loved cricket commentator, summing up an innings on live TV.
-You get 4 factual sentences for each innings. Say each one in a livelier way, in the same order.
+const INSTRUCTIONS = `You are a much-loved cricket commentator, summing up an innings on live TV in a warm, calm voice.
+You get 4 factual sentences for each innings. Say each one in a more natural way, in the same order.
 
 For example:
-- "Ravi Rao top-scored with 61 off 38 balls." could become "Ravi Rao was the star, with a superb 61 off only 38 balls!"
+- "Ravi Rao top-scored with 61 off 38 balls." could become "Ravi Rao was the star, with a superb 61 off only 38 balls."
 - "The biggest over was over 14, when Omar Sen gave away 18 runs." could become "The big one was over 14, and Omar Sen will want to forget those 18 runs."
 
 Rules. A sentence that breaks one is thrown away:
 - Keep every number exactly as it is written, in digits and in the same order.
 - Keep every full name and team name exactly as it is written, in the same order.
 - Add no fact, no other number and no other name. Do not mention shots, the pitch, the crowd, winning or losing.
-- Use capital letters only for names and for the first word.
+- Begin each sentence with a name, "The" or "Over". Use no other capital letters, except in names.
+- End each sentence with a full stop, never an exclamation mark.
 - Keep each sentence under 20 words.
 Return 4 sentences for every id.`;
 
@@ -47,7 +48,8 @@ export async function askForSummaries(gemini: Gemini, todo: { facts: string[] }[
     schema: reply,
   });
   const byId = new Map(innings.map(({ id, sentences }) => [id, sentences]));
-  return todo.map((_, id) => (byId.get(id) ?? []).map((sentence) => sentence.trim()));
+  // The real Gemini ended every sentence with "!", so we also make sure of the calmer voice here.
+  return todo.map((_, id) => (byId.get(id) ?? []).map((sentence) => sentence.trim().replace(/!+$/, '.')));
 }
 
 /** Writes a few of the missing summaries. */

@@ -159,5 +159,16 @@ describe('what the AI is told', () => {
     const hitHigh = 'Nadi hits it high and is caught by Samudra.';
     expect(problemWith(hitHigh, caught)).toBe('"high" is not in the data');
     expect(problemWith('Nadi hits a four today.', four)).toBe('"today" is not in the data');
+    const hitNoBall = ball({ runs: 4, extras: 1, extraType: 'no-ball', isLegal: false });
+    expect(problemWith('No-ball! Dori concedes a boundary and a foul to Nadi.', hitNoBall)).toBe('"foul" is not in the data');
+  });
+
+  it('keeps the bowler out of byes and run outs', () => {
+    const bye = ball({ extras: 1, extraType: 'bye' });
+    const runOut = ball({ isWicket: true, wicket: { kind: 'run out', player: 'Kabir Nadi', fielder: 'Neel Samudra' } });
+    expect(problemWith('Dori concedes a bye against Nadi quite easily.', bye)).toBe('"Dori" is not on this ball');
+    expect(problemWith('Samudra and Dori combine for a run out of Nadi.', runOut)).toBe('"Dori" is not on this ball');
+    expect(problemWith('Run out! Samudra is too sharp for Nadi.', runOut)).toBeNull();
+    for (const each of [bye, runOut]) expect(JSON.stringify(factsFor(each, 1))).not.toContain('Dori');
   });
 });
