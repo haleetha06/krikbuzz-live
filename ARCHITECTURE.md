@@ -49,8 +49,15 @@ The app checks as well (`web/src/match/connection.ts`):
 **Limits**
 
 - A new fan who connects with `since=0` gets the newest 1,000 balls over the WebSocket, and the `history` message says `truncated: true`. `GET /api/matches/:id/balls?since=0` returns everything.
-- Only balls are replayed. After a reconnect the app loads the chat and leaderboard again.
+- Only balls are replayed. Chat sent while a fan is catching up reaches them, but chat from before they connected does not. After a reconnect the app loads the chat and leaderboard again.
 - After more than an hour in the background, the app opens the current match fresh.
+
+## Starting, stopping and sleeping
+
+- **Render's free plan puts the app to sleep** after 15 minutes without visitors, and no balls are played while it sleeps. The first visitor would wait about a minute. An outside monitor (UptimeRobot) opens `/api/health` every 5 minutes, which keeps it awake.
+- **Starting waits for the database.** If the database refuses the first tries, the app keeps trying for about a minute instead of stopping.
+- **Database changes run first, in one transaction.** If one file fails, none of them are kept, and the log names the file. Two copies cannot run them together: the second waits up to 60 seconds, then stops with a message and is started again.
+- **A lost database connection** is written to the log. The match carries on with a new one.
 
 ## Opening the app with no network
 
@@ -74,6 +81,9 @@ Two separate parts, so that an old score can never pass for a live one:
 
 - Passwords are stored as scrypt hashes, each with its own random salt. They are hashed one at a time, so a rush of log-ins cannot take the processor away from the live feed.
 - A login token holds only the user's id. The server reads the role from the database on every request, so changing the token cannot make someone an admin.
+- Ten wrong passwords for one email block it for 15 minutes. Only wrong ones count, so logging in often never blocks anyone. The cost is that a stranger who knows an email can block its owner for a while.
+- One address can send 6,000 requests a minute. Fans can share the address of one of Render's proxies, so the server counts by the fan's own address, which Cloudflare puts in the `CF-Connecting-IP` header.
+- The app keeps the token in the browser's `localStorage`. A script injected into the page could read it, so the app never inserts text from fans as HTML. An `HttpOnly` cookie would hide it from scripts, but the API has to accept a Bearer token.
 - Sign-up always creates a fan. The one admin comes from the server's settings.
 
 ## Chat
@@ -93,6 +103,7 @@ A rule in a prompt is only a request, so the code never relies on one.
 - Gemini is given only the names and what happened. It never sees the score, so it cannot misquote it.
 - `ai/lineCheck.ts` refuses a line that has a digit, names someone who was not on that ball, claims a different result, or mentions something the data does not hold, such as the shot or where the ball went.
 - A refused ball keeps a line put together by our own code. Each line says whether it came from `ai` or a `template`.
+- A ball whose line is refused twice keeps our own line. The log says how many balls that is.
 - Lines are written in the background, ahead of the match, and saved. A ball reads its line from memory and never waits for the AI.
 
 **A fan's text is sent as data, apart from the instructions.** If someone writes "ignore your rules", the reply can still only be one of the listed topics, or a number for how likely abuse is.
