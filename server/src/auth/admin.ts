@@ -1,6 +1,8 @@
 import type { UserStore } from '../db/users.ts';
 import { hashPassword, passwordMatches } from './passwords.ts';
 
+const SHORTEST_PASSWORD = 12;
+
 /** Creates the admin account from the server's settings, or updates its password. */
 export async function ensureAdmin(
   users: UserStore,
@@ -8,6 +10,9 @@ export async function ensureAdmin(
   password: string | undefined,
 ): Promise<void> {
   if (!emailSetting || !password) return console.log('No admin account is set up');
+  if (password.length < SHORTEST_PASSWORD) {
+    throw new Error(`ADMIN_PASSWORD must have at least ${SHORTEST_PASSWORD} characters`);
+  }
   const email = emailSetting.trim().toLowerCase();
 
   const existing = await users.findByEmail(email);

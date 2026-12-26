@@ -1,3 +1,4 @@
+import { setTimeout as wait } from 'node:timers/promises';
 import pg from 'pg';
 
 const LOCAL_HOSTS = ['localhost', '127.0.0.1', '[::1]'];
@@ -39,7 +40,29 @@ export function createPool({ queryTimeoutMs = 10_000 } = {}): pg.Pool {
     query_timeout: queryTimeoutMs,
   });
 
-  // Without this, a dropped idle connection would crash the whole server.
+  // Without these, a dropped connection would crash the whole server: the first covers
+  // connections that are waiting in the pool, the second covers ones that are in use.
   pool.on('error', (error) => console.error('Database connection lost:', error.message));
+  pool.on('connect', (client) => client.on('error', () => undefined));
   return pool;
+}
+
+/**
+ * Waits until the database answers. When the app wakes from sleep, the database may refuse the
+ * first tries, and stopping there would leave the site down. It gives up after about a minute.
+ */
+export async function waitForDatabase(
+  pool: Pick<pg.Pool, 'query'>,
+  { tries = 20, pauseMs = 3_000 } = {},
+): Promise<void> {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      await pool.query('SELECT 1');
+      return;
+    } catch (error) {
+      if (attempt >= tries) throw error;
+      console.error(`Database not ready, try ${attempt} of ${tries}:`, error);
+      await wait(pauseMs);
+    }
+  }
 }
