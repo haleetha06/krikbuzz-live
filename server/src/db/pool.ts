@@ -40,10 +40,12 @@ export function createPool({ queryTimeoutMs = 10_000 } = {}): pg.Pool {
     query_timeout: queryTimeoutMs,
   });
 
-  // Without these, a dropped connection would crash the whole server: the first covers
-  // connections that are waiting in the pool, the second covers ones that are in use.
-  pool.on('error', (error) => console.error('Database connection lost:', error.message));
-  pool.on('connect', (client) => client.on('error', () => undefined));
+  // Without these, a dropped connection would crash the whole server. The first one hears about
+  // every connection. The pool repeats it for the ones not in use, so the second stays quiet.
+  pool.on('connect', (client) => {
+    client.on('error', (error) => console.error('Database connection lost:', error.message));
+  });
+  pool.on('error', () => undefined);
   return pool;
 }
 
