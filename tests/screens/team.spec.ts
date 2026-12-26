@@ -131,7 +131,7 @@ test('a right pick shows the points and the streak, and a wrong one the next cha
   picks = [pick(4, 0), ...picks.slice(1)];
   send(scored);
   await expect(page.getByText('Not this time')).toBeVisible();
-  await expect(page.getByText('Your next chance is over 5.')).toBeVisible();
+  await expect(page.getByText('Next chance: over 5.')).toBeVisible();
   await page.getByRole('button', { name: 'Pick', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'How many runs in over 5?' })).toBeVisible();
 });

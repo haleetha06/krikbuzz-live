@@ -9,7 +9,8 @@ interface Context {
   /** All the fan's picks, newest first. */
   predictions: Prediction[];
   newestBall: BallMessage | null;
-  onPickAgain(): void;
+  /** Opens the Predict tab. Null when it is open already. */
+  onPickAgain: (() => void) | null;
 }
 
 /** Tells the fan how a pick did, and what they can do next. */
@@ -19,12 +20,11 @@ export function announcePick(pick: Prediction, { predictions, newestBall, onPick
   const waiting = predictions.find((item) => item.status === 'pending' && item.run === pick.run);
   const chance = newestBall && nextChance(newestBall);
 
-  const lines = [
-    `${count(pick.overRuns ?? 0, 'run')} came in over ${pick.over}. You picked ${bucketText(pick)}.`,
-  ];
+  // Kept short, so that it covers as little of the open tab as possible.
+  const lines = [`Over ${pick.over} brought ${count(pick.overRuns ?? 0, 'run')}.`];
   if (isRight && streak > 1) lines.push(`${streak} right in a row!`);
-  if (waiting) lines.push(`You are in for over ${waiting.over} with ${bucketText(waiting)}.`);
-  else if (chance) lines.push(`Your next chance is over ${chance.over}.`);
+  if (waiting) lines.push(`You picked ${waiting.bucket.replace('-', '–')} for over ${waiting.over}.`);
+  else if (chance) lines.push(`Next chance: over ${chance.over}.`);
 
   toast(
     <>
@@ -35,11 +35,7 @@ export function announcePick(pick: Prediction, { predictions, newestBall, onPick
       className: isRight ? 'right-pick' : undefined,
       description: lines.join(' '),
       duration: 5000,
-      action: !waiting && chance ? { label: 'Pick', onClick: onPickAgain } : undefined,
+      action: !waiting && chance && onPickAgain ? { label: 'Pick', onClick: onPickAgain } : undefined,
     },
   );
-}
-
-function bucketText({ bucket }: Prediction): string {
-  return bucket.replace('-', '–');
 }

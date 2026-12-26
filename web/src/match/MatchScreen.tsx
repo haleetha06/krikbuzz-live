@@ -26,6 +26,9 @@ const AskTab = lazy(() => import('../tabs/AskTab.tsx'));
 const TABS = { live: 'Live', predict: 'Predict', leaders: 'Leaders', chat: 'Chat', ask: 'Ask' };
 type Tab = keyof typeof TABS;
 
+/** Above the tabs, and nearly as wide as the phone. */
+const TOAST_OFFSET = { bottom: 72, left: 12, right: 12 };
+
 export function MatchScreen({ matchId }: { matchId: string }) {
   const { user, askToLogIn, logOut } = useSession();
   const live = useMatch(matchId);
@@ -35,7 +38,6 @@ export function MatchScreen({ matchId }: { matchId: string }) {
   const [chosenTab, setTab] = useState<Tab>('live');
   const [closedResult, setClosedResult] = useState(0);
   const openPredict = useCallback(() => setTab('predict'), []);
-  const predictions = usePredictions(matchId, live, openPredict);
 
   const cheering = cheeringFor(choice, lastBall);
   // An old score saved on the phone is no reason to celebrate.
@@ -48,6 +50,7 @@ export function MatchScreen({ matchId }: { matchId: string }) {
   const endedTeam = ended?.run === closedResult ? null : cheeringFor(choice, ended);
   // On a laptop the feed is always on the left, so it needs no tab.
   const tab = isWide && chosenTab === 'live' ? 'predict' : chosenTab;
+  const predictions = usePredictions(matchId, live, tab === 'predict' ? null : openPredict);
   const tabs = Object.entries(TABS).filter(([value]) => !isWide || value !== 'live');
 
   const feed = (
@@ -114,7 +117,7 @@ export function MatchScreen({ matchId }: { matchId: string }) {
           ))}
         </Tabs.List>
       </main>
-      <Toaster position="bottom-center" duration={3500} offset={72} mobileOffset={72} />
+      <Toaster position="bottom-center" duration={3500} offset={72} mobileOffset={TOAST_OFFSET} />
     </Tabs.Root>
   );
 }

@@ -14,7 +14,7 @@ export function isSameOver(a: OverId, b: OverId): boolean {
 }
 
 /** The fan's own picks. Lives above the tabs, so the result shows on whichever tab is open. */
-export function usePredictions(matchId: string, live: LiveMatch, onPickAgain: () => void) {
+export function usePredictions(matchId: string, live: LiveMatch, onPickAgain: (() => void) | null) {
   const { subscribe, liveCount, lastBall } = live;
   const { user, callAsFan } = useSession();
   const [predictions, setPredictions] = useState<Prediction[]>([]);

@@ -288,6 +288,11 @@ header .team-chip + button {
 }
 
 /* Predictions */
+/* Beside the words, not behind them. */
+.right-pick .confetti {
+  mask: linear-gradient(90deg, transparent 55%, #000 70%);
+}
+
 .right-pick .confetti i {
   --team: var(--lime);
   animation-duration: 1.2s;
