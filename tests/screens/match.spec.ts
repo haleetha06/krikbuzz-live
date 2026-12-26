@@ -26,6 +26,26 @@ test('the whole scoreboard and the newest ball fit on a small phone', async ({ p
   expect(sideways).toBe(0);
 });
 
+test('the screen fills a big window, and keeps two columns in half of it', async ({ page }) => {
+  for (const width of [1920, 905]) {
+    await page.setViewportSize({ width, height: 950 });
+    const feed = (await page.locator('.feed-column').boundingBox())!;
+    const panel = (await page.locator('.panel').boundingBox())!;
+    expect(feed.x).toBe(0);
+    expect(panel.x).toBeGreaterThan(feed.width);
+    expect(panel.x + panel.width).toBeCloseTo(width);
+    const sideways = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+    expect(sideways).toBe(0);
+  }
+  // Narrower than that, it is the phone screen again.
+  await page.setViewportSize({ width: 600, height: 950 });
+  await expect(page.getByRole('tab', { name: 'Live' })).toBeVisible();
+  await expect(page.locator('.feed-column')).toHaveCount(0);
+  // A phone held sideways is short, but it still needs its tabs.
+  await page.setViewportSize({ width: 740, height: 360 });
+  await expect(page.getByRole('tab', { name: 'Chat' })).toBeVisible();
+});
+
 test('nothing moves when the phone asks for less motion', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await expect(page.locator('.scene')).toBeVisible();
