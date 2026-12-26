@@ -103,8 +103,11 @@ A rule in a prompt is only a request, so the code never relies on one.
 - Gemini is given only the names and what happened. It never sees the score, so it cannot misquote it.
 - `ai/lineCheck.ts` refuses a line that has a digit, names someone who was not on that ball, claims a different result, or mentions something the data does not hold, such as the shot or where the ball went.
 - A refused ball keeps a line put together by our own code. Each line says whether it came from `ai` or a `template`.
-- A ball whose line is refused twice keeps our own line. The log says how many balls that is.
+- A ball whose new line is refused twice keeps the line it had. The log says how many balls that is.
+- The first lines were correct but flat, such as "plays a no run". Version 2 of the instructions (`ai/commentaryPrompt.ts`) gives natural words and an example for each result. A trial with the real Gemini then showed two more problems. It copied our hints for how to open a line ("What happened is", "The bowler"), so each ball now comes with the exact words to start with. It also added details such as "hits it high", so the check now refuses more words of that kind. Saved lines have a version, so older ones stay in use until a new one passes.
 - Lines are written in the background, ahead of the match, and saved. A ball reads its line from memory and never waits for the AI.
+
+**Innings summary: the AI only rewords our sentences.** Our code works out the result, the top scorer, the best bowler and the biggest over, and writes them as sentences (`ai/summary.ts`). The AI may make them livelier, except the result: our checks look at words, not meaning, so a swapped winner could pass. The AI is never given that sentence, and our code always writes it. A reworded sentence must have the same numbers and names in the same order, or our own sentences are used. If a summary request fails, commentary carries on. It travels on the ball that ends the innings, so a fan who missed it gets it in the replay.
 
 **A fan's text is sent as data, apart from the instructions.** If someone writes "ignore your rules", the reply can still only be one of the listed topics, or a number for how likely abuse is.
 
@@ -154,6 +157,7 @@ None of this is built. The free plan covers only one server that is always on.
 | `predictions` | One row per fan per over. The `leaderboard` view adds up the points. |
 | `chat_messages` | Messages that passed the checks |
 | `commentary` | AI lines that passed the checks |
+| `innings_summaries` | AI summaries that passed the checks |
 
 Every ball is kept. In a local test, 1.3 million rows, about 37 days of play, took 124 MB.
 

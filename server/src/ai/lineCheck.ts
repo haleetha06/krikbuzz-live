@@ -30,15 +30,15 @@ const RUN_EVENTS: Record<number, Event> = {
 
 const CLAIMS_A_WICKET = /\b(out|wicket|dismissed|departs|gone|falls)\b/i;
 
-/** Things one ball cannot tell us: other numbers, history, and where or how it was hit. */
+/** Things we never tell the AI: other numbers, history, and where or how it was hit. */
 const NOT_IN_THE_DATA = [
-  /\d/,
   /\b(zero|five|seven|eight|nine|ten|eleven|twelve|dozen|hundred|fifty|century|double|triple)\b/i,
   /\b(\w+teen|twenty|thirty|forty|sixty|seventy|eighty|ninety)\b/i,
   /\b(first|second|third|last|final|another|again|consecutive|successive|record|hat-trick|maiden|duck)\b/i,
-  /\b(partnership|season|career|target|chase|win|wins|winning|lead|crowd)\b/i,
+  /\b(partnership|season|career|target|chas\w+|win|wins|winning|lead|crowd)\b/i,
   /\b(covers?|point|mid-\w+|midwicket|long-\w+|third man|fine leg|square|slips?|gully|straight|deep)\b/i,
   /\b(yorker|bouncer|full toss|googly|spin\w*|swing\w*|seam\w*|pace|fast)\b/i,
+  /\b(high|low|air|sky|drift\w*|leg side|off side|overstep\w*|plumb|block\w*|today|tonight|fouls?|everything)\b/i,
   /\b(drives?|drove|driven|pull\w*|cuts?|hook\w*|sweeps?|swept|flick\w*|glanc\w*|edg\w*)\b/i,
 ];
 
@@ -48,6 +48,11 @@ const SENTENCE_STARTS = new Set(
    out four six one two three single dot wide no-ball bye leg-bye boundary maximum bowled
    caught stumped lbw run gone wicket quiet tidy good great`.split(/\s+/),
 );
+
+/** The bowler does not cause these, so a line about one must not name the bowler. */
+const NOT_BY_THE_BOWLER: Event[] = ['bye', 'leg-bye', 'run out'];
+export const bowlerPlaysAPart = (ball: Delivery) =>
+  !eventsOf(ball).some((event) => NOT_BY_THE_BOWLER.includes(event));
 
 /** What happened on the ball. A no-ball that is also hit for four has two events. */
 export function eventsOf(ball: Delivery): Event[] {
@@ -70,14 +75,46 @@ export function problemWith(line: string, ball: Delivery): string | null {
   }
   if (!ball.isWicket && CLAIMS_A_WICKET.test(line)) return 'claims a wicket';
 
-  const invented = NOT_IN_THE_DATA.map((words) => line.match(words)?.[0]).find(Boolean);
+  const invented = [/\d/, ...NOT_IN_THE_DATA].map((words) => line.match(words)?.[0]).find(Boolean);
   if (invented) return `"${invented}" is not in the data`;
 
-  const people = [ball.batter, ball.bowler, ball.wicket?.fielder ?? ''].join(' ').split(' ');
-  const stranger = (line.match(/\p{Lu}[\p{L}-]*/gu) ?? []).find(
-    (word) => !people.includes(word) && !SENTENCE_STARTS.has(word.toLowerCase()),
-  );
+  const bowler = bowlerPlaysAPart(ball) ? ball.bowler : '';
+  const people = [ball.batter, bowler, ball.wicket?.fielder ?? ''].join(' ').split(' ');
+  const stranger = capitalsIn(line).find((word) => !people.includes(word));
   if (stranger) return `"${stranger}" is not on this ball`;
   if (!ball.batter.split(' ').some((name) => line.includes(name))) return 'does not name the batter';
   return null;
+}
+
+/** The words with a capital that are not a usual start of a sentence. They should all be names. */
+const capitalsIn = (text: string) =>
+  (text.match(/\p{Lu}[\p{L}-]*/gu) ?? []).filter((word) => !SENTENCE_STARTS.has(word.toLowerCase()));
+
+/** Words that would turn a result around. */
+const REVERSES_THE_RESULT = /\b(lost|loses?|losing|beaten|beat|defeat\w*|fail\w*|not|never)\b/i;
+
+const numbersIn = (text: string) => text.match(/\d+(?:[./]\d+)*/g) ?? [];
+
+/**
+ * Checks an AI rewording of a sentence that our code wrote. It must have the same numbers in the
+ * same order, name the same people and teams, and claim nothing that the sentence does not say.
+ */
+export function rewordingProblem(line: string, fact: string): string | null {
+  if (line.length > fact.length * 2 || /[\r\n]/.test(line)) return 'too long';
+  if (numbersIn(line).join() !== numbersIn(fact).join()) return 'the numbers are different';
+
+  // A word that the fact has in small letters is not a name: "over 18" may become "Over 18".
+  const ordinary = fact.split(/[^\p{L}-]+/u);
+  const namesIn = (text: string) => [
+    ...new Set(capitalsIn(text).filter((word) => !ordinary.includes(word.toLowerCase()))),
+  ];
+  const stranger = namesIn(line).find((name) => !namesIn(fact).includes(name));
+  if (stranger) return `"${stranger}" is not in the facts`;
+  if (namesIn(line).join() !== namesIn(fact).join()) return 'the names are different';
+
+  const claims = [...Object.values(CLAIMS), ...NOT_IN_THE_DATA, CLAIMS_A_WICKET, REVERSES_THE_RESULT];
+  const invented = claims.map((words) => line.match(words)?.[0]).find(
+    (word) => word && !fact.toLowerCase().includes(word.toLowerCase()),
+  );
+  return invented ? `"${invented}" is not in the facts` : null;
 }
