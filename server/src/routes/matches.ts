@@ -4,6 +4,7 @@ import { Router } from 'express';
 import type { MatchesResponse } from '../../../shared/api.ts';
 import type { BallStore } from '../db/balls.ts';
 import { parseSince } from '../engine/since.ts';
+import { HttpError } from '../httpError.ts';
 import type { MatchHub } from '../realtime/hub.ts';
 
 const BATCH = 1_000;
@@ -38,10 +39,8 @@ export function matchRoutes({ store, hubs }: MatchRoutesOptions): Router {
   router.get('/:id/balls', async (req, res) => {
     const matchId = req.params.id;
     const since = parseSince(req.query.since);
-    if (!hubs.has(matchId)) return void res.status(404).json({ error: 'No such match' });
-    if (since === null) {
-      return void res.status(400).json({ error: 'since must be a whole number, 0 or more' });
-    }
+    if (!hubs.has(matchId)) throw new HttpError(404, 'No such match');
+    if (since === null) throw new HttpError(400, 'since must be a whole number, 0 or more');
 
     // The reply can be long, so it is sent in pieces instead of being held in memory.
     // pipeline waits when the network is slow and stops if the fan leaves.

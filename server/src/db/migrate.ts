@@ -7,7 +7,8 @@ const MIGRATIONS_DIR = path.resolve(import.meta.dirname, '../../migrations');
 /** Any fixed number works, as long as every copy of this script uses the same one. */
 const MIGRATION_LOCK = 20261226;
 
-const pool = createPool();
+// No time limit, because this may have to wait for another copy to finish its migrations.
+const pool = createPool({ queryTimeoutMs: 0 });
 const client = await pool.connect();
 
 try {

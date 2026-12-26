@@ -8,6 +8,7 @@ import { countFrom, Fan } from './fan.ts';
 /** Fast enough to build up a long history in a few seconds. */
 const BALL_INTERVAL_MS = 2;
 const LONG_HISTORY = 1_300;
+const JWT_SECRET = 'only-for-tests-not-a-real-secret-0000';
 
 const pool = createPool();
 let server: RunningServer;
@@ -19,7 +20,7 @@ const waitUntil = (check: () => boolean) => vi.waitUntil(check, { timeout: 10_00
 
 beforeAll(async () => {
   // Port 0 asks the computer for any free port.
-  server = await startServer({ pool, port: 0, ballIntervalMs: BALL_INTERVAL_MS });
+  server = await startServer({ pool, port: 0, ballIntervalMs: BALL_INTERVAL_MS, jwtSecret: JWT_SECRET });
   await vi.waitUntil(
     async () => {
       const { matches } = (await (await get('/api/matches')).json()) as MatchesResponse;
@@ -131,7 +132,7 @@ describe('the live feed', () => {
 
 describe('a deploy, when two copies of the server overlap', () => {
   it('has one copy play at a time, and the next one continue without a gap', async () => {
-    const next = await startServer({ pool, port: 0, ballIntervalMs: BALL_INTERVAL_MS });
+    const next = await startServer({ pool, port: 0, ballIntervalMs: BALL_INTERVAL_MS, jwtSecret: JWT_SECRET });
     const fanOfOld = new Fan(server.port, 'matchId=demo&since=0');
     await waitUntil(() => fanOfOld.balls.length > 1_000);
 

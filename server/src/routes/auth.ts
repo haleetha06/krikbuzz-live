@@ -1,0 +1,72 @@
+import { Router } from 'express';
+import { z } from 'zod';
+import type { AuthResponse } from '../../../shared/api.ts';
+import { LoginLimit } from '../auth/loginLimit.ts';
+import { hashPassword, passwordMatches } from '../auth/passwords.ts';
+import type { Tokens } from '../auth/tokens.ts';
+import type { UserStore } from '../db/users.ts';
+import { HttpError } from '../httpError.ts';
+import { validate } from '../validate.ts';
+
+const email = z
+  .string('Enter your email')
+  .trim()
+  .toLowerCase()
+  .max(254, 'This email is too long')
+  .pipe(z.email('Enter a valid email'));
+
+// Anything else in the request, such as a role, is dropped here.
+const signupSchema = z.object({
+  email,
+  password: z
+    .string('Enter a password')
+    .min(6, 'Use at least 6 characters')
+    .max(128, 'Use at most 128 characters'),
+  name: z.string('Enter your name').trim().min(1, 'Enter your name').max(50, 'Use at most 50 characters'),
+});
+
+const loginSchema = z.object({
+  email,
+  password: z.string('Enter your password').min(1, 'Enter your password').max(128, 'Wrong password'),
+});
+
+export function authRoutes(users: UserStore, tokens: Tokens): Router {
+  const router = Router();
+  const loginLimit = new LoginLimit();
+
+  router.post('/signup', async (req, res) => {
+    const input = validate(signupSchema, req.body);
+    const user = await users.create({
+      email: input.email,
+      name: input.name,
+      passwordHash: await hashPassword(input.password),
+      role: 'fan', // Always. The only admin comes from the server's own settings.
+    });
+    if (!user) {
+      const message = 'An account with this email already exists';
+      throw new HttpError(409, message, { email: message });
+    }
+    const body: AuthResponse = { token: tokens.create(user.id), user };
+    res.status(201).json(body);
+  });
+
+  router.post('/login', async (req, res) => {
+    const input = validate(loginSchema, req.body);
+    if (!loginLimit.allows(input.email)) {
+      throw new HttpError(429, 'Too many wrong passwords. Try again in 15 minutes.');
+    }
+
+    const found = await users.findByEmail(input.email);
+    const matches = await passwordMatches(input.password, found?.passwordHash);
+    if (!found || !matches) {
+      // The same answer for both, so nobody can find out who has an account.
+      throw new HttpError(401, 'Wrong email or password');
+    }
+
+    loginLimit.clear(input.email);
+    const body: AuthResponse = { token: tokens.create(found.user.id), user: found.user };
+    res.json(body);
+  });
+
+  return router;
+}

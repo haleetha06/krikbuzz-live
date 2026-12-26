@@ -35,6 +35,7 @@ jobs:
           --health-retries 10
     env:
       DATABASE_URL: postgres://postgres:postgres@localhost:5432/krikbuzz_test
+      JWT_SECRET: only-for-tests-not-a-real-secret-0000
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7

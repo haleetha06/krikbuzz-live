@@ -1,12 +1,17 @@
+import { ensureAdmin } from './auth/admin.ts';
 import { createPool } from './db/pool.ts';
+import { UserStore } from './db/users.ts';
 import { startServer } from './server.ts';
 
 const pool = createPool();
+await ensureAdmin(new UserStore(pool), process.env.ADMIN_EMAIL, process.env.ADMIN_PASSWORD);
+
 const server = await startServer({
   pool,
   port: Number(process.env.PORT ?? 3000),
   // The brief allows 3 seconds between balls. This leaves room for small delays.
   ballIntervalMs: Number(process.env.BALL_INTERVAL_MS ?? 2_500),
+  jwtSecret: process.env.JWT_SECRET ?? '',
 });
 console.log(`Krikbuzz Live is listening on port ${server.port}`);
 

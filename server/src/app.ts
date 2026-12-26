@@ -1,24 +1,43 @@
 import path from 'node:path';
 import compression from 'compression';
 import express, { type NextFunction, type Request, type Response } from 'express';
+import { rateLimit } from 'express-rate-limit';
+import type pg from 'pg';
 import type { ErrorResponse } from '../../shared/api.ts';
+import { requireAdmin, requireUser } from './auth/middleware.ts';
+import type { Tokens } from './auth/tokens.ts';
 import type { BallStore } from './db/balls.ts';
+import type { UserStore } from './db/users.ts';
+import { HttpError } from './httpError.ts';
 import type { MatchHub } from './realtime/hub.ts';
+import { authRoutes } from './routes/auth.ts';
 import { matchRoutes } from './routes/matches.ts';
+import { simulateRoutes } from './routes/simulate.ts';
 
 const WEB_DIR = path.resolve(import.meta.dirname, '../../web/dist');
 
+/** Far more than the app ever needs, but it stops one address from flooding the small server. */
+const MAX_REQUESTS_PER_MINUTE = 1_200;
+const MAX_LOGINS_PER_MINUTE = 300;
+
 interface AppOptions {
+  pool: pg.Pool;
   store: BallStore;
   hubs: Map<string, MatchHub>;
+  users: UserStore;
+  tokens: Tokens;
 }
 
 /** Builds the API and serves the web page. */
 export function createApp(options: AppOptions): express.Express {
   const app = express();
   app.disable('x-powered-by');
+  // The host passes requests on to us, and says in a header which address they came from.
+  app.set('trust proxy', 1);
   // Makes a long list of balls about 20 times smaller on the network.
   app.use(compression());
+  // Our requests are short, so anything bigger than 10 KB is refused.
+  app.use(express.json({ limit: '10kb' }));
 
   // Says only that the server is up. It must not depend on the database,
   // or a short database problem would make the host restart a healthy server.
@@ -26,7 +45,16 @@ export function createApp(options: AppOptions): express.Express {
     res.json({ status: 'ok' });
   });
 
+  const { pool, users, tokens, hubs } = options;
+  app.use('/api', limitPerMinute(MAX_REQUESTS_PER_MINUTE));
+  app.use('/api/auth', limitPerMinute(MAX_LOGINS_PER_MINUTE), authRoutes(users, tokens));
   app.use('/api/matches', matchRoutes(options));
+  app.use(
+    '/api/matches/:id/simulate',
+    requireUser(users, tokens),
+    requireAdmin,
+    simulateRoutes(pool, hubs),
+  );
 
   app.use('/api', (_req, res: Response<ErrorResponse>) => {
     res.status(404).json({ error: 'Not found' });
@@ -37,11 +65,33 @@ export function createApp(options: AppOptions): express.Express {
   // Express knows this is the error handler because it takes 4 arguments.
   app.use(
     (error: unknown, _req: Request, res: Response<ErrorResponse>, next: NextFunction) => {
-      console.error(error);
       if (res.headersSent) return next(error);
+      if (error instanceof HttpError) {
+        return void res.status(error.status).json({ error: error.message, fields: error.fields });
+      }
+      if (isBadBody(error)) {
+        return void res.status(error.status).json({ error: 'The request body could not be read' });
+      }
+      console.error(error);
       res.status(500).json({ error: 'Something went wrong' });
     },
   );
 
   return app;
+}
+
+function limitPerMinute(limit: number) {
+  const message: ErrorResponse = { error: 'Too many requests. Try again in a minute.' };
+  return rateLimit({ windowMs: 60_000, limit, message, standardHeaders: true, legacyHeaders: false });
+}
+
+/** express.json() throws this when a body is too long or is not JSON. */
+function isBadBody(error: unknown): error is Error & { status: number } {
+  return (
+    error instanceof Error &&
+    'type' in error &&
+    'status' in error &&
+    typeof error.status === 'number' &&
+    error.status < 500
+  );
 }

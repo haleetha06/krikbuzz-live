@@ -24,6 +24,29 @@ export interface BallsResponse {
   balls: BallMessage[];
 }
 
+export type Role = 'fan' | 'admin';
+
+export interface User {
+  id: string;
+  email: string;
+  name: string;
+  role: Role;
+}
+
+export interface AuthResponse {
+  token: string;
+  user: User;
+}
+
+/** What an admin gets back after asking for balls to be played at once. */
+export interface SimulateResponse {
+  matchId: string;
+  lastSeq: number;
+  balls: BallMessage[];
+}
+
 export interface ErrorResponse {
   error: string;
+  /** What is wrong with each field of a form, by field name. */
+  fields?: Record<string, string>;
 }

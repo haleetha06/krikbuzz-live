@@ -26,14 +26,17 @@ export function readDatabaseConfig(env: Environment): pg.PoolConfig {
   return { connectionString: address.href, ssl: { ca } };
 }
 
-/** Opens a small pool of database connections. Nothing connects until the first query. */
-export function createPool(): pg.Pool {
+/**
+ * Opens a small pool of database connections. Nothing connects until the first query.
+ * By default it gives up on a query after 10 seconds, in case the connection has gone silent,
+ * so the match can carry on with a new one.
+ */
+export function createPool({ queryTimeoutMs = 10_000 } = {}): pg.Pool {
   const pool = new pg.Pool({
     ...readDatabaseConfig(process.env),
     max: 5,
     connectionTimeoutMillis: 5_000,
-    // Give up on a connection that has gone silent, so the match can carry on with a new one.
-    query_timeout: 10_000,
+    query_timeout: queryTimeoutMs,
   });
 
   // Without this, a dropped idle connection would crash the whole server.

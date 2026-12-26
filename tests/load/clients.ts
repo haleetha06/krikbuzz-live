@@ -6,6 +6,7 @@
 //
 // SECONDS sets how long to watch. The default is 30.
 import { spawn } from 'node:child_process';
+import { randomBytes } from 'node:crypto';
 import { once } from 'node:events';
 import { setTimeout as wait } from 'node:timers/promises';
 import { WebSocket } from 'ws';
@@ -108,7 +109,7 @@ const url = process.env.LIVE_URL?.replace(/\/$/, '') ?? `http://localhost:${LOCA
 const localServer = process.env.LIVE_URL
   ? null
   : spawn(process.execPath, ['server/src/index.ts'], {
-      env: { ...process.env, PORT: String(LOCAL_PORT) },
+      env: { JWT_SECRET: randomBytes(32).toString('hex'), ...process.env, PORT: String(LOCAL_PORT) },
       stdio: 'inherit',
     });
 const problems: string[] = [];
