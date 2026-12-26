@@ -35,14 +35,15 @@ const NOT_IN_THE_DATA = [
   /\b(zero|five|seven|eight|nine|ten|eleven|twelve|dozen|hundred|fifty|century|double|triple)\b/i,
   /\b(\w+teen|twenty|thirty|forty|sixty|seventy|eighty|ninety)\b/i,
   /\b(first|second|third|last|final|another|again|consecutive|successive|record|hat-trick|maiden|duck)\b/i,
-  /\b(partnership|season|career|target|chase|win|wins|winning|lead|crowd)\b/i,
+  /\b(partnership|season|career|target|chas\w+|win|wins|winning|lead|crowd)\b/i,
   /\b(covers?|point|mid-\w+|midwicket|long-\w+|third man|fine leg|square|slips?|gully|straight|deep)\b/i,
   /\b(yorker|bouncer|full toss|googly|spin\w*|swing\w*|seam\w*|pace|fast)\b/i,
+  /\b(high|low|air|sky|drift\w*|leg side|off side|overstep\w*|plumb|block\w*|today|tonight)\b/i,
   /\b(drives?|drove|driven|pull\w*|cuts?|hook\w*|sweeps?|swept|flick\w*|glanc\w*|edg\w*)\b/i,
 ];
 
 /** Words that may start with a capital because they start a sentence. Every other one is a name. */
-export const SENTENCE_STARTS = new Set(
+const SENTENCE_STARTS = new Set(
   `a an the and but it its that this there no nothing just only off for from with as what
    out four six one two three single dot wide no-ball bye leg-bye boundary maximum bowled
    caught stumped lbw run gone wicket quiet tidy good great`.split(/\s+/),
@@ -102,10 +103,9 @@ export function rewordingProblem(line: string, fact: string): string | null {
 
   const stranger = strangerIn(line, namesIn(fact));
   if (stranger) return `"${stranger}" is not in the facts`;
-  const missing = namesIn(fact).find(
-    (name) => !SENTENCE_STARTS.has(name.toLowerCase()) && !line.includes(name),
-  );
-  if (missing) return `does not name "${missing}"`;
+  const people = (text: string) =>
+    [...new Set(namesIn(text))].filter((name) => !SENTENCE_STARTS.has(name.toLowerCase())).join(' ');
+  if (people(line) !== people(fact)) return 'the names are different';
 
   const claims = [...Object.values(CLAIMS), ...NOT_IN_THE_DATA, CLAIMS_A_WICKET, REVERSES_THE_RESULT];
   const invented = claims.map((words) => line.match(words)?.[0]).find(

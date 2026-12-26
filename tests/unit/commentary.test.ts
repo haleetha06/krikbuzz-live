@@ -22,7 +22,7 @@ const caught = ball({
 
 /** A plain, true line for any ball. */
 const lineFor = (each: Delivery) =>
-  `${each.batter}: ${factsFor(each, 0).say.map((words) => words.split(' or ')[0]).join(' and ')}.`;
+  `${each.batter}: ${factsFor(each, 0).mustInclude.map((words) => words.split(' or ')[0]).join(' and ')}.`;
 
 describe('the check on AI commentary', () => {
   it('lets a line through when it only says what happened', () => {
@@ -116,8 +116,8 @@ describe('the commentary book', () => {
 describe('what the AI is told', () => {
   it('gets no score, so it cannot misquote one', () => {
     expect(factsFor(caught, 3)).toEqual({
-      id: 3, batter: 'Kabir Nadi', bowler: 'Parth Dori', fielder: 'Neel Samudra',
-      event: 'the batter is caught by the fielder', say: ['caught'], openWith: 'what happened',
+      id: 3, batter: 'Nadi', bowler: 'Dori', fielder: 'Samudra',
+      event: 'caught', mustInclude: ['caught'], startWith: 'Caught!',
     });
   });
 
@@ -127,7 +127,7 @@ describe('what the AI is told', () => {
     const runs: Partial<Record<Event, number>> = {
       'no run': 0, 'one run': 1, 'two runs': 2, 'three runs': 3, 'four runs': 4, 'six runs': 6,
     };
-    for (const [event, { example, say }] of Object.entries(WORDINGS) as [Event, (typeof WORDINGS)[Event]][]) {
+    for (const [event, { examples, say, shout }] of Object.entries(WORDINGS) as [Event, (typeof WORDINGS)[Event]][]) {
       const isExtra = extras.includes(event);
       const facts = isExtra
         ? { extras: 1, extraType: event as Delivery['extraType'] }
@@ -135,16 +135,29 @@ describe('what the AI is told', () => {
           ? { runs: runs[event] }
           : { isWicket: true, wicket: { kind: event, player: 'Ravi Rao', fielder: 'Leo Das' } as Delivery['wicket'] };
       const delivery = ball({ ...players, ...facts });
-      expect([event, problemWith(example, delivery), clumsiness(example)]).toEqual([event, null, null]);
-      for (const words of say) expect(problemWith(`It is ${words} for Rao.`, delivery)).toBeNull();
+      for (const line of [...examples, ...say.map((words) => `${shout} It is ${words} for Rao.`)]) {
+        expect([line, problemWith(line, delivery), clumsiness(line)]).toEqual([line, null, null]);
+      }
       // The players are made up, so an example that is copied word for word is refused.
-      expect(problemWith(example, { ...delivery, batter: 'Kabir Nadi', bowler: 'Parth Dori' })).not.toBeNull();
+      const real = { ...delivery, batter: 'Kabir Nadi', bowler: 'Parth Dori' };
+      for (const line of examples) expect(problemWith(line, real)).not.toBeNull();
     }
   });
 
-  it('refuses the clumsy lines that the first version wrote', () => {
-    expect(clumsiness('Rafiq Jahaaz plays a no run.')).not.toBeNull();
-    expect(clumsiness('Shiv Langar runs one run.')).not.toBeNull();
-    expect(clumsiness('Dot ball! Dori keeps Nadi waiting.')).toBeNull();
+  // All of these came from the real Gemini, in version 1 or in the trial of version 2.
+  it.each([
+    'Rafiq Jahaaz plays a no run.',
+    'Shiv Langar runs one run.',
+    'What happened is a wide, and Neel Samudra smiles.',
+    'The bowler bowls a dot ball to Neel Samudra.',
+    'The batter watches a wide sail past Neel Samudra safely.',
+  ])('refuses clumsy wording: %s', (line) => {
+    expect(clumsiness(line)).not.toBeNull();
+  });
+
+  it('refuses details that the trial made up', () => {
+    const hitHigh = 'Nadi hits it high and is caught by Samudra.';
+    expect(problemWith(hitHigh, caught)).toBe('"high" is not in the data');
+    expect(problemWith('Nadi hits a four today.', four)).toBe('"today" is not in the data');
   });
 });
