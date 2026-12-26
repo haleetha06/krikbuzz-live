@@ -76,6 +76,8 @@ test('a fan can chat, and sees why a message was blocked', async ({ page }) => {
   await page.getByLabel('Your message').fill(text);
   await page.keyboard.press('Enter');
   await expect(page.getByText(text)).toHaveCount(1);
+  // The app sends one message at a time.
+  await expect(page.getByText('Sending…')).toBeHidden();
 
   await page.getByLabel('Your message').fill('you are an idiot');
   await page.keyboard.press('Enter');
