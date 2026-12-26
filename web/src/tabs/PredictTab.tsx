@@ -3,6 +3,7 @@ import type { BallMessage } from '../../../shared/messages.ts';
 import { BUCKETS, endsOver, nextOver } from '../../../shared/predictions.ts';
 import { useSession } from '../account/session.tsx';
 import { count, totalRuns } from '../match/scorecard.ts';
+import { streakOf } from '../match/streak.ts';
 import { isSameOver, type Predictions } from '../match/usePredictions.ts';
 
 interface Props extends Predictions {
@@ -58,6 +59,7 @@ export default function PredictTab({ lastBall, balls, predictions, problem, pick
       {user && (
         <>
           <h3>Your picks</h3>
+          {predictions.length > 0 && <Streak length={streakOf(predictions)} />}
           {predictions.length === 0 ? (
             <p className="quiet">Nothing yet. Your first pick will show here.</p>
           ) : (
@@ -76,6 +78,15 @@ export default function PredictTab({ lastBall, balls, predictions, problem, pick
         </>
       )}
     </div>
+  );
+}
+
+function Streak({ length }: { length: number }) {
+  if (length === 0) return <p className="quiet">Get one exactly right to start a streak.</p>;
+  return (
+    <p className="streak">
+      <b>{length}</b> exactly right in a row
+    </p>
   );
 }
 

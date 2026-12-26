@@ -1,0 +1,137 @@
+import AxeBuilder from '@axe-core/playwright';
+import { expect, test, type Page } from '@playwright/test';
+import type { Prediction } from '../../shared/api.ts';
+import type { LeaderboardMessage } from '../../shared/messages.ts';
+import { openAt, twoMatches } from './pretendMatch.ts';
+
+// Harbour Kites bat first and beat Banyan Tigers by 6 runs.
+const balls = twoMatches(1, 2);
+const kitesSix = balls.find((ball) => ball.battingTeam === 'Harbour Kites' && ball.runs === 6)!;
+const kitesOut = balls.find((ball) => ball.battingTeam === 'Harbour Kites' && ball.isWicket)!;
+const lastBall = balls.findLast(({ run }) => run === 1)!;
+const before = (ball: { seq: number }) => balls[ball.seq - 2];
+
+// The kept app would answer in place of the pretend server.
+test.use({ serviceWorkers: 'block' });
+
+function cheerFor(page: Page, team: string) {
+  return page.addInitScript((name) => {
+    localStorage.setItem('krikbuzz.team', JSON.stringify({ team: name }));
+  }, team);
+}
+
+test('a guest picks a side, and it is still theirs after a reload', async ({ page }) => {
+  await openAt(page, balls, balls[20]);
+  await expect(page.locator('.ball').first()).toBeInViewport({ ratio: 1 });
+  await page.getByRole('region', { name: 'Pick a side' }).getByRole('button', { name: 'Harbour Kites' }).click();
+  await expect(page.getByRole('region', { name: 'Pick a side' })).toBeHidden();
+  await page.reload();
+  await expect(page.getByRole('button', { name: 'Your team: Harbour Kites' })).toBeVisible();
+
+  await page.getByRole('button', { name: 'Your team: Harbour Kites' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Banyan Tigers' }).click();
+  await expect(page.getByRole('dialog')).toBeHidden();
+  await expect(page.getByRole('button', { name: 'Your team: Banyan Tigers' })).toBeVisible();
+});
+
+test('a fan whose team is resting can back another side for this match', async ({ page }) => {
+  await cheerFor(page, 'Monsoon XI');
+  const { send } = await openAt(page, balls, before(kitesSix));
+  await expect(page.getByText('Monsoon XI aren’t playing now')).toBeVisible();
+  await page.getByRole('region', { name: 'Pick a side' }).getByRole('button', { name: 'Harbour Kites' }).click();
+  send(kitesSix);
+  await expect(page.locator('.board')).toHaveAttribute('data-mood', 'joy');
+});
+
+test('the score shows at once and stays readable while the app celebrates', async ({ page }) => {
+  await cheerFor(page, 'Harbour Kites');
+  const { send } = await openAt(page, balls, before(kitesSix));
+  send(kitesSix);
+  await expect(page.locator('.confetti')).toBeAttached();
+  const { runs, wickets } = kitesSix.score;
+  await expect(page.locator('.total')).toHaveText(`${runs}/${wickets}`);
+  await expect(page.locator('.reaction')).toContainText(kitesSix.batter);
+  await expect(page.locator('.ball').first()).toBeInViewport({ ratio: 1 });
+
+  // Whatever is drawn, the thing on top at the middle of the score is the score.
+  const onTop = await page.locator('.total').evaluate((total) => {
+    const { x, y, width, height } = total.getBoundingClientRect();
+    return total.contains(document.elementFromPoint(x + width / 2, y + height / 2));
+  });
+  expect(onTop).toBe(true);
+
+  // The next ball does not wait for the celebration.
+  const next = balls[kitesSix.seq];
+  send(next);
+  await expect(page.locator('.total')).toHaveText(`${next.score.runs}/${next.score.wickets}`);
+  await expect(page.locator('.confetti')).toHaveCount(0);
+});
+
+test('a lost wicket gets kind words, seen and read out', async ({ page }) => {
+  await cheerFor(page, 'Harbour Kites');
+  const { send } = await openAt(page, balls, before(kitesOut));
+  send(kitesOut);
+  await expect(page.locator('.board')).toHaveAttribute('data-mood', 'comfort');
+  const left = String(10 - kitesOut.score.wickets);
+  await expect(page.locator('.reaction')).toContainText(left);
+  await expect(page.locator('[aria-live="polite"].sr-only')).toContainText(`${left} wickets`);
+  await expect(page.locator('.confetti')).toHaveCount(0);
+});
+
+for (const [team, title] of [['Harbour Kites', 'We won!'], ['Banyan Tigers', 'Not our day']]) {
+  test(`the end of a match for ${team}, with the next match still in view`, async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await cheerFor(page, team);
+    const { send } = await openAt(page, balls, before(lastBall));
+    send(lastBall);
+    const card = page.getByRole('region', { name: 'Match result' });
+    await expect(card).toContainText(title);
+    await expect(card).toContainText('Harbour Kites won by 6 runs');
+    await expect(card).toContainText(/\d+ runs off \d+ balls/);
+    const { violations } = await new AxeBuilder({ page }).analyze();
+    expect(violations.map(({ id, nodes }) => [id, nodes[0].html])).toEqual([]);
+
+    send(balls[lastBall.seq]);
+    await expect(page.locator('.overs')).toContainText('0.1');
+    await expect(card).toBeVisible();
+    await expect(page.locator('.ball').first()).toBeInViewport({ ratio: 1 });
+    await card.getByRole('button', { name: 'Close the result' }).click();
+    await expect(card).toBeHidden();
+  });
+}
+
+test('a right pick shows the points and the streak, and a wrong one the next chance', async ({ page }) => {
+  const pick = (over: number, points: number | null): Prediction => ({
+    matchId: 'demo', run: 1, innings: 1, over, bucket: '6-10', points,
+    status: points === null ? 'pending' : 'scored', overRuns: points === null ? null : 7,
+  });
+  let picks = [pick(3, null), pick(2, 10)];
+  await page.route('**/predictions', (route) => route.fulfill({ json: { predictions: picks } }));
+  await page.addInitScript(() => {
+    const user = { id: '1', email: 'fan@example.com', name: 'Test fan', role: 'fan' };
+    localStorage.setItem('krikbuzz.session', JSON.stringify({ token: 'pretend', user }));
+  });
+  const { send } = await openAt(page, balls, balls.find(({ over, ball }) => over === 4 && ball === 2)!);
+  await page.getByRole('tab', { name: 'Predict' }).click();
+  await expect(page.locator('.picks li')).toHaveCount(2);
+
+  const scored = { type: 'leaderboard', matchId: 'demo', ballSeq: 1, leaderboard: [] } satisfies LeaderboardMessage;
+  picks = [pick(3, 10), pick(2, 10)];
+  send(scored);
+  await expect(page.getByText('Spot on! +10 points')).toBeVisible();
+  await expect(page.getByText('2 right in a row!')).toBeVisible();
+  await expect(page.locator('.streak')).toHaveText('2 exactly right in a row');
+
+  picks = [pick(4, null), ...picks];
+  await page.reload();
+  await expect(page.locator('.ball').first()).toBeVisible();
+  await page.getByRole('tab', { name: 'Predict' }).click();
+  await expect(page.locator('.picks li')).toHaveCount(3);
+  await page.getByRole('tab', { name: 'Live' }).click();
+  picks = [pick(4, 0), ...picks.slice(1)];
+  send(scored);
+  await expect(page.getByText('Not this time')).toBeVisible();
+  await expect(page.getByText('Next chance: over 5.')).toBeVisible();
+  await page.getByRole('button', { name: 'Pick', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'How many runs in over 5?' })).toBeVisible();
+});

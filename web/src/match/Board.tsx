@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { BallMessage } from '../../../shared/messages.ts';
+import { Confetti } from '../team/Confetti.tsx';
+import type { Reaction } from '../team/mood.ts';
 import { BallMarker } from './BallMarker.tsx';
 import { BallScene } from './BallScene.tsx';
 import { BoundaryBoard } from './BoundaryBoard.tsx';
@@ -23,16 +25,19 @@ interface Props {
   isLost: boolean;
   /** True when this is the scorecard saved on the phone, not the live one. */
   isSaved: boolean;
+  /** How a fan of one team feels about the newest ball. */
+  reaction: Reaction | null;
 }
 
 /** The scoreboard. It stays on screen on every tab. */
-export function Board({ ball, balls, isLost, isSaved }: Props) {
+export function Board({ ball, balls, isLost, isSaved, reaction }: Props) {
   const innings = ball && balls ? inningsOf(balls, ball) : null;
   const moment = ball?.isWicket ? 'wicket' : ball && momentOf(ball) ? 'big' : undefined;
 
   return (
-    <section className="board" aria-label="Scoreboard" data-moment={moment}>
+    <section className="board" aria-label="Scoreboard" data-moment={moment} data-mood={reaction?.mood}>
       <Stadium />
+      {(reaction?.mood === 'joy' || reaction?.mood === 'win') && <Confetti key={ball?.seq} />}
       {ball && <p className="sr-only">{scoreSentence(ball)}</p>}
 
       <div className="score" aria-hidden="true">
@@ -80,7 +85,7 @@ export function Board({ ball, balls, isLost, isSaved }: Props) {
         )}
       </div>
 
-      <BoundaryBoard ball={ball} innings={innings ?? []} />
+      <BoundaryBoard ball={ball} innings={innings ?? []} reaction={reaction} />
     </section>
   );
 }

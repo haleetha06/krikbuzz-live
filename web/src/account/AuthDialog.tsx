@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import type { AuthResponse } from '../../../shared/api.ts';
 import { ApiError, callApi, errorText } from '../api.ts';
+import { TeamButtons } from '../team/TeamPicker.tsx';
 
 interface Props {
   onDone(auth: AuthResponse): void;
@@ -53,6 +54,13 @@ export function AuthDialog({ onDone, onClose }: Props) {
           autoComplete={isSigningUp ? 'new-password' : 'current-password'}
           error={fields.password}
         />
+
+        {isSigningUp && (
+          <div className="field">
+            <p>Your team (optional)</p>
+            <TeamButtons />
+          </div>
+        )}
 
         {error !== null && !hasFieldErrors && (
           <p className="problem" role="alert">{errorText(error)}</p>

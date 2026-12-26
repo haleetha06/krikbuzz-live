@@ -48,6 +48,7 @@ While changing code, run `npm run dev:server` and `npm run dev:web` in two termi
 | `server/migrations` | Database changes as plain SQL, run once each in name order |
 | `web/src/match` | The scoreboard, the ball feed, and the connection that keeps them live |
 | `web/src/tabs` | Predict, Leaders, Chat and Ask |
+| `web/src/team` | The fan's favourite team: picking it, and the celebrations and kind words |
 | `web/src/account` | Sign-up, log-in and who is logged in |
 | `shared` | Types used by both the server and the web app |
 | `tests` | Automated tests |
@@ -87,6 +88,26 @@ New chat messages reach every connected fan on the same WebSocket, as `{"type":"
 
 **Known limit:** the first over of each new match can't be predicted, because `{innings, over}` can only name overs of the match being played.
 
+- **Streaks:** the Predict tab counts how many of a fan's newest picks were exactly right in a row. The bucket next to it earns 3 points but ends the streak, because always picking `6-10` would otherwise never lose. Streaks earn no extra points. The app counts them from the fan's newest 20 picks, so 20 is the most it shows.
+
+## Your team, your mood
+
+A fan can pick a favourite team, with or without an account. The app then takes that team's side:
+
+| Moment | For its fans |
+| --- | --- |
+| Their six, or a wicket they take | Confetti and floodlights in the team's colour, and a line such as "What a hit, Neel Samudra!" |
+| Their four | The team's colour and a short cheer |
+| They lose a wicket, or are hit for a boundary | The lights soften: "Deep breath. 6 wickets still in hand." |
+| They win or lose | A result card with their own top scorer and best bowler. It stays for 3 overs of the next match, or until it is closed. |
+
+- **The score never waits.** The message comes from the ball that is already on screen, with no request to the server. Confetti is drawn behind the score and keeps to the sides. The next ball ends any celebration. The result card pushes the feed down and does not cover it.
+- **Every name and number comes from the balls** (`team/mood.ts`), not from AI. If the app doesn't have every ball of an innings, it names no best player.
+- **If a fan's team is not playing**, the app asks which side to back for that match only.
+- **To change the look**, edit `team/team.css`. It holds the team colours and what each mood looks like.
+
+**Known limit:** the team is saved in the browser, not in the account, so a fan picks it again on another phone.
+
 ## How the AI is kept honest
 
 The AI is Google's Gemini, on its free tier. Without a `GEMINI_API_KEY` the app still works, using lines and keywords of our own.
@@ -106,6 +127,7 @@ The AI is Google's Gemini, on its free tier. Without a `GEMINI_API_KEY` the app 
 - **The score loads first**, then the last 300 balls, then the live connection. Predict, Leaders, Chat and Ask load when they are opened.
 - **Losing the network:** the last score stays, with "Reconnecting…" beside it. The app reconnects with the last `seq` it has. The server sends every missed ball, and the app shows them all at once with a summary, such as "You missed 7 balls: 12 runs, 1 wicket". Eight seconds without a message also counts as lost, because a phone is not told when its signal goes. After more than an hour in the background, the app opens the current match fresh instead.
 - **Opening with no network:** the app can be installed from the browser's menu, and it opens offline after one visit. It then shows the last scorecard saved on the phone, marked "Offline" with the time of its last ball, and goes live by itself when the network returns. [ARCHITECTURE.md](ARCHITECTURE.md#opening-the-app-with-no-network) explains how.
+- **A question can be spoken.** The microphone button in Ask uses the browser's own speech recognition, which costs nothing. It only fills in the text box, because names are easy to mishear, so the fan checks the words before sending. The API gets text as before, never sound. The browser may send the sound to its maker, and the screen says so. A browser without speech recognition shows no button.
 - **Screen readers** hear boundaries, wickets and the end of each over. Reading out every ball would never let them finish.
 
 Libraries used on the screens: [Radix Tabs](https://www.radix-ui.com/primitives) (tabs that work with a keyboard) and [Sonner](https://github.com/emilkowalski/sonner) (short messages), both MIT, and the [Barlow Condensed](https://fontsource.org/fonts/barlow-condensed) typeface by The Barlow Project Authors, under the Open Font License.
