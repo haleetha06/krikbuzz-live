@@ -1,0 +1,310 @@
+/*
+  How a fan's team looks and feels. All of it is here, so a new design only has to change this
+  file: the colours of the teams first, then what each mood does to the scoreboard.
+  Moods come from mood.ts: joy, cheer, comfort, win, loss and tie.
+*/
+[data-team='Monsoon XI'] {
+  --team: #5cb8ff;
+}
+
+[data-team='Banyan Tigers'] {
+  --team: #ffa033;
+}
+
+[data-team='Desert Comets'] {
+  --team: #c79bff;
+}
+
+[data-team='Harbour Kites'] {
+  --team: #2ee6c5;
+}
+
+:root {
+  --on-team: #0b0f0d;
+}
+
+/* The flag, and the places to pick a team */
+.team-flag {
+  flex: none;
+  width: 1.5rem;
+  height: 1.5rem;
+  fill: none;
+  stroke: var(--team, var(--ink));
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+
+[data-team] > .team-flag .cloth {
+  fill: var(--team);
+}
+
+header .team-chip {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+  justify-content: center;
+  min-width: 2.75rem;
+  text-decoration: none;
+}
+
+header .team-chip + button {
+  margin-left: 0;
+}
+
+/* On a phone there is only room for the flag. */
+@media (max-width: 47.99rem) {
+  header:has(.team-chip) {
+    gap: 0.375rem;
+  }
+
+  .team-chip span {
+    display: none;
+  }
+}
+
+.team-buttons {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.5rem;
+}
+
+.team-buttons button,
+.team-prompt div button {
+  display: flex;
+  gap: 0.375rem;
+  align-items: center;
+  padding: 0.375rem 0.5rem;
+  font-size: 0.875rem;
+  font-weight: 600;
+  line-height: 1.2;
+  text-align: left;
+}
+
+.team-buttons small {
+  display: block;
+  font-weight: 400;
+  color: var(--ink-soft);
+}
+
+.team-buttons button[aria-pressed='true'] {
+  outline: 2px solid var(--team);
+}
+
+.team-buttons button:focus-visible {
+  outline: 3px solid var(--ink);
+}
+
+.team-dialog[open] {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.team-prompt {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 0 0.75rem;
+  align-items: center;
+  margin-bottom: 0.75rem;
+  padding-top: 0.25rem;
+}
+
+.team-prompt p {
+  font-weight: 600;
+  line-height: 1.25;
+}
+
+.team-prompt > .text-button {
+  width: auto;
+  padding: 0;
+}
+
+.team-prompt div {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.5rem;
+}
+
+/* The scoreboard, by mood. The title and the friendly line share the lit board. */
+.board[data-mood] .boundary-board.moment {
+  gap: 0.625rem;
+  color: var(--on-team);
+  background: var(--team);
+}
+
+.board[data-mood] .moment span {
+  font-size: 1.5rem;
+}
+
+.board[data-mood] .moment .reaction {
+  font-size: 1.1875rem;
+}
+
+.board:is([data-mood='joy'], [data-mood='cheer'], [data-mood='win']) {
+  --light: var(--team);
+}
+
+/* A bad moment: the lights soften and breathe once, and nothing flashes or jumps. */
+.board:is([data-mood='comfort'], [data-mood='loss'], [data-mood='tie']) {
+  --light: #ffd9a8;
+
+  .stadium::before {
+    animation: breathe 2.4s ease-in-out;
+  }
+
+  .total,
+  .flash {
+    animation: none;
+  }
+
+  .boundary-board.moment {
+    color: var(--ink);
+    background: var(--raised);
+    border-color: var(--team);
+  }
+}
+
+@keyframes breathe {
+  50% {
+    opacity: 0.1;
+  }
+}
+
+/* Confetti. It rests unseen, so there is none when the phone asks for less motion. */
+.confetti {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  pointer-events: none;
+  container-type: inline-size;
+}
+
+/* On the scoreboard it keeps to the two sides, so it never crosses the score or the names. */
+.board > .confetti {
+  mask:
+    linear-gradient(90deg, #000 26%, transparent 34% 68%, #000 76%),
+    linear-gradient(#000 50%, transparent 62%);
+  mask-composite: intersect;
+}
+
+.confetti i {
+  position: absolute;
+  top: 45%;
+  left: var(--from);
+  width: 0.5rem;
+  height: 0.75rem;
+  background: var(--team, var(--lime));
+  border-radius: 1px;
+  opacity: 0;
+  animation: confetti 1.6s var(--wait) linear backwards;
+}
+
+.confetti i:nth-child(3n) {
+  background: color-mix(in srgb, var(--team, var(--lime)) 50%, #fff);
+}
+
+.confetti i:nth-child(4n) {
+  width: 0.375rem;
+  height: 0.375rem;
+  border-radius: 50%;
+}
+
+@keyframes confetti {
+  from {
+    opacity: 1;
+    transform: none;
+    animation-timing-function: ease-out;
+  }
+  35% {
+    opacity: 1;
+    transform: translate(calc(var(--across) * 0.7), var(--up)) rotate(calc(var(--turn) * 0.35));
+    animation-timing-function: ease-in;
+  }
+  80% {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+    transform: translate(var(--across), 11rem) rotate(var(--turn));
+  }
+}
+
+/* The end of a match */
+.result-card {
+  position: relative;
+  display: grid;
+  margin-bottom: 0.75rem;
+  padding: 0.625rem 0.75rem;
+  overflow: hidden;
+  isolation: isolate;
+  background: var(--card);
+  border: 2px solid var(--team);
+  border-radius: var(--round);
+}
+
+.result-card h2 {
+  font-size: 2.25rem;
+  color: var(--team);
+}
+
+.result-card .summary {
+  font-weight: 600;
+}
+
+.result-card button {
+  position: absolute;
+  top: 0.375rem;
+  right: 0.375rem;
+  width: 2.75rem;
+  padding: 0;
+}
+
+.result-card ul {
+  margin-top: 0.25rem;
+  font-size: 0.9375rem;
+  line-height: 1.35;
+}
+
+.result-card[data-outcome='win'] {
+  color: var(--on-team);
+  background: var(--team);
+
+  h2 {
+    font-size: 2.75rem;
+    color: inherit;
+  }
+
+  button {
+    color: var(--ink);
+    background: var(--on-team);
+  }
+
+  .confetti i {
+    background: #fff;
+    animation-duration: 2.2s;
+    animation-iteration-count: 2;
+  }
+}
+
+/* Predictions */
+.right-pick .confetti i {
+  --team: var(--lime);
+  animation-duration: 1.2s;
+}
+
+.streak b {
+  font: var(--display);
+  font-size: 1.75rem;
+  color: var(--lime);
+}
+
+[data-sonner-toaster] [data-sonner-toast][data-styled='true'] [data-button] {
+  height: auto;
+  min-height: 2.75rem;
+  padding: 0 0.875rem;
+  font: inherit;
+  font-weight: 600;
+  color: var(--on-lime);
+  background: var(--lime);
+}

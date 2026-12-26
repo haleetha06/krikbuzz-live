@@ -1,10 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { toast } from 'sonner';
 import type { Prediction, PredictionResponse, PredictionsResponse } from '../../../shared/api.ts';
 import type { Bucket } from '../../../shared/predictions.ts';
 import { useSession } from '../account/session.tsx';
 import { errorText } from '../api.ts';
-import { count } from './scorecard.ts';
+import { announcePick } from './announcePick.tsx';
 import type { LiveMatch } from './useMatch.ts';
 
 /** The over a pick is for. The run keeps the same over of two different matches apart. */
@@ -15,23 +14,26 @@ export function isSameOver(a: OverId, b: OverId): boolean {
 }
 
 /** The fan's own picks. Lives above the tabs, so the result shows on whichever tab is open. */
-export function usePredictions(matchId: string, { subscribe, liveCount }: LiveMatch) {
+export function usePredictions(matchId: string, live: LiveMatch, onPickAgain: () => void) {
+  const { subscribe, liveCount, lastBall } = live;
   const { user, callAsFan } = useSession();
   const [predictions, setPredictions] = useState<Prediction[]>([]);
   const [problem, setProblem] = useState('');
   const path = `/api/matches/${matchId}/predictions`;
 
   // What is on screen now, for the code below that runs when a message arrives.
-  const latest = useRef(predictions);
+  const latest = useRef({ predictions, lastBall, onPickAgain });
   useEffect(() => {
-    latest.current = predictions;
-  }, [predictions]);
+    latest.current = { predictions, lastBall, onPickAgain };
+  });
 
   const load = useCallback(async () => {
     const answer = await callAsFan<PredictionsResponse>(path);
+    const { predictions: shown, lastBall: newestBall, onPickAgain } = latest.current;
     for (const now of answer.predictions) {
-      const before = latest.current.find((old) => isSameOver(old, now));
-      if (before?.status === 'pending' && now.status === 'scored') announce(now);
+      const before = shown.find((old) => isSameOver(old, now));
+      if (before?.status !== 'pending' || now.status !== 'scored') continue;
+      announcePick(now, { predictions: answer.predictions, newestBall, onPickAgain });
     }
     setPredictions(answer.predictions);
   }, [callAsFan, path]);
@@ -46,7 +48,7 @@ export function usePredictions(matchId: string, { subscribe, liveCount }: LiveMa
   useEffect(
     () =>
       subscribe((message) => {
-        const isWaiting = latest.current.some(({ status }) => status === 'pending');
+        const isWaiting = latest.current.predictions.some(({ status }) => status === 'pending');
         if (message.type === 'leaderboard' && isWaiting) load().catch(() => undefined);
       }),
     [subscribe, load],
@@ -74,9 +76,3 @@ export function usePredictions(matchId: string, { subscribe, liveCount }: LiveMa
 }
 
 export type Predictions = ReturnType<typeof usePredictions>;
-
-function announce({ over, overRuns, points, bucket }: Prediction): void {
-  toast(points ? `+${points} points for over ${over}` : `No points for over ${over}`, {
-    description: `${count(overRuns ?? 0, 'run')} came. You picked ${bucket.replace('-', '–')}.`,
-  });
-}

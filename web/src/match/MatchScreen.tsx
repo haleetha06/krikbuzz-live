@@ -1,8 +1,14 @@
 import * as Tabs from '@radix-ui/react-tabs';
-import { lazy, Suspense, useState } from 'react';
+import { lazy, Suspense, useCallback, useMemo, useState } from 'react';
 import { Toaster } from 'sonner';
 import { useSession } from '../account/session.tsx';
 import { LoadProblem } from '../tabs/LoadProblem.tsx';
+import { cheeringFor, teamsOf } from '../team/choice.ts';
+import { justEnded, reactionTo } from '../team/mood.ts';
+import { ResultCard } from '../team/ResultCard.tsx';
+import { TeamPicker } from '../team/TeamPicker.tsx';
+import { TeamPrompt } from '../team/TeamPrompt.tsx';
+import { useTeam } from '../team/TeamProvider.tsx';
 import { AdminControls } from './AdminControls.tsx';
 import { Board } from './Board.tsx';
 import { Feed } from './Feed.tsx';
@@ -23,12 +29,23 @@ type Tab = keyof typeof TABS;
 export function MatchScreen({ matchId }: { matchId: string }) {
   const { user, askToLogIn, logOut } = useSession();
   const live = useMatch(matchId);
-  const predictions = usePredictions(matchId, live);
-  const spoken = useAlerts(live.lastBall);
+  const { lastBall, balls, failed, missed, liveCount, isLive, isSaved } = live;
+  const { choice } = useTeam();
   const isWide = useIsWide();
   const [chosenTab, setTab] = useState<Tab>('live');
+  const [closedResult, setClosedResult] = useState(0);
+  const openPredict = useCallback(() => setTab('predict'), []);
+  const predictions = usePredictions(matchId, live, openPredict);
 
-  const { lastBall, balls, failed, missed, liveCount, isLive, isSaved } = live;
+  const cheering = cheeringFor(choice, lastBall);
+  // An old score saved on the phone is no reason to celebrate.
+  const reaction = useMemo(
+    () => (lastBall && cheering && !isSaved ? reactionTo(lastBall, cheering) : null),
+    [lastBall, cheering, isSaved],
+  );
+  const spoken = useAlerts(lastBall, reaction);
+  const ended = balls && !isSaved ? justEnded(balls) : null;
+  const endedTeam = ended?.run === closedResult ? null : cheeringFor(choice, ended);
   // On a laptop the feed is always on the left, so it needs no tab.
   const tab = isWide && chosenTab === 'live' ? 'predict' : chosenTab;
   const tabs = Object.entries(TABS).filter(([value]) => !isWide || value !== 'live');
@@ -36,6 +53,16 @@ export function MatchScreen({ matchId }: { matchId: string }) {
   const feed = (
     <>
       {user?.role === 'admin' && <AdminControls matchId={matchId} />}
+      {balls && ended && endedTeam ? (
+        <ResultCard
+          balls={balls}
+          last={ended}
+          team={endedTeam}
+          onClose={() => setClosedResult(ended.run)}
+        />
+      ) : (
+        lastBall && !cheering && !isSaved && <TeamPrompt ball={lastBall} />
+      )}
       {failed ? (
         <LoadProblem what="the match" onRetry={live.retry} />
       ) : (
@@ -45,17 +72,23 @@ export function MatchScreen({ matchId }: { matchId: string }) {
   );
 
   return (
-    <Tabs.Root className="screen" value={tab} onValueChange={(value) => setTab(value as Tab)}>
+    <Tabs.Root
+      className="screen"
+      data-team={cheering ?? undefined}
+      value={tab}
+      onValueChange={(value) => setTab(value as Tab)}
+    >
       <header>
         <h1>Krikbuzz Live</h1>
         <span className="simulation">Live simulation</span>
+        <TeamPicker cheering={cheering} playing={lastBall ? teamsOf(lastBall) : []} />
         <button type="button" onClick={user ? logOut : askToLogIn}>
           {user ? 'Log out' : 'Log in'}
         </button>
       </header>
 
       <main>
-        <Board ball={lastBall} balls={balls} isLost={liveCount > 0 && !isLive} isSaved={isSaved} />
+        <Board ball={lastBall} balls={balls} isLost={liveCount > 0 && !isLive} isSaved={isSaved} reaction={reaction} />
         <p className="sr-only" aria-live="polite">{spoken}</p>
         {isWide && <div className="feed-column" tabIndex={0}>{feed}</div>}
         <Tabs.Content className="panel" value={tab}>
