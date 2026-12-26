@@ -47,6 +47,7 @@ While changing code, run `npm run dev:server` and `npm run dev:web` in two termi
 | `server/migrations` | Database changes as plain SQL, run once each in name order |
 | `web/src/match` | The scoreboard, the ball feed, and the connection that keeps them live |
 | `web/src/tabs` | Predict, Leaders, Chat and Ask |
+| `web/src/team` | The fan's favourite team: picking it, and the celebrations and kind words |
 | `web/src/account` | Sign-up, log-in and who is logged in |
 | `shared` | Types used by both the server and the web app |
 | `tests` | Automated tests |
@@ -85,6 +86,26 @@ New chat messages reach every connected fan on the same WebSocket, as `{"type":"
 - Points add up across all the demo's matches. A tie goes to the fan who got there first.
 
 **Known limit:** the first over of each new match can't be predicted, because `{innings, over}` can only name overs of the match being played.
+
+- **Streaks:** the Predict tab counts how many of a fan's newest picks were exactly right in a row. The bucket next to it earns 3 points but ends the streak, because always picking `6-10` would otherwise never lose. Streaks earn no extra points. The app counts them from the fan's newest 20 picks, so 20 is the most it shows.
+
+## Your team, your mood
+
+A fan can pick a favourite team, with or without an account. The app then takes that team's side:
+
+| Moment | For its fans |
+| --- | --- |
+| Their six, or a wicket they take | Confetti and floodlights in the team's colour, and a line such as "What a hit, Neel Samudra!" |
+| Their four | The team's colour and a short cheer |
+| They lose a wicket, or are hit for a boundary | The lights soften: "Deep breath. 6 wickets still in hand." |
+| They win or lose | A result card with their own top scorer and best bowler. It stays for 3 overs of the next match, or until it is closed. |
+
+- **The score never waits.** The message comes from the ball that is already on screen, with no request to the server. Confetti is drawn behind the score and keeps to the sides. The next ball ends any celebration. The result card pushes the feed down and does not cover it.
+- **Every name and number comes from the balls** (`team/mood.ts`), not from AI. If the app doesn't have every ball of an innings, it names no best player.
+- **If a fan's team is not playing**, the app asks which side to back for that match only.
+- **To change the look**, edit `team/team.css`. It holds the team colours and what each mood looks like.
+
+**Known limit:** the team is saved in the browser, not in the account, so a fan picks it again on another phone.
 
 ## How the AI is kept honest
 
