@@ -99,6 +99,7 @@ The AI is Google's Gemini, on its free tier. Without a `GEMINI_API_KEY` the app 
 ## The screens
 
 - **The look** is a cricket ground at night. The score stands between floodlights drawn in code, with no pictures to download. Lime means a boundary or the main action, and red means a wicket. A lit board under the score shows runs by over, and flashes up a four, a six or a wicket.
+- **Every ball is acted out** behind the score, by a small batter drawn in code: a six flies over the lights, a four runs along the grass, and the bails fly when the stumps are broken. The score and the feed change first and never wait for it. A new ball restarts the scene, so balls that arrive together don't queue up. Nothing moves if the phone asks for less motion.
 - **The score loads first**, then the last 300 balls, then the live connection. Predict, Leaders, Chat and Ask load when they are opened.
 - **Losing the network:** the last score stays, with "Reconnecting…" beside it. The app reconnects with the last `seq` it has. The server sends every missed ball, and the app shows them all at once with a summary, such as "You missed 7 balls: 12 runs, 1 wicket". Eight seconds without a message also counts as lost, because a phone is not told when its signal goes. After more than an hour in the background, the app opens the current match fresh instead.
 - **Screen readers** hear boundaries, wickets and the end of each over. Reading out every ball would never let them finish.
