@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import type { BallMessage } from '../../../shared/messages.ts';
 import { endsOver } from '../../../shared/predictions.ts';
-import { markerFor, scoreSentence } from './scorecard.ts';
+import { markerFor, momentOf, scoreSentence } from './scorecard.ts';
 
 /**
  * Shows a short message for a wicket. Returns text for screen readers to read out after a
@@ -24,7 +24,7 @@ export function useAlerts(lastBall: BallMessage | null): string {
       toast(`Wicket! ${wicket.player} is out`, {
         description: `${lastBall.battingTeam} ${score.runs}/${score.wickets}`,
       });
-    } else if (endsOver(lastBall) || markerFor(lastBall).tone === 'boundary') {
+    } else if (endsOver(lastBall) || momentOf(lastBall)) {
       setSpoken(`${markerFor(lastBall).label}. ${scoreSentence(lastBall)}`);
     }
   }, [lastBall]);

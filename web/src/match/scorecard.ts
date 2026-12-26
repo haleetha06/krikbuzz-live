@@ -19,6 +19,29 @@ export function inningsOf(balls: BallMessage[], ball: BallMessage): BallMessage[
   return balls.filter((other) => other.run === ball.run && other.innings === ball.innings);
 }
 
+export interface Over {
+  balls: BallMessage[];
+  runs: number;
+}
+
+/** Puts balls that are next to each other in the same over together, in the order they came. */
+export function groupByOver(balls: BallMessage[]): Over[] {
+  const overs: Over[] = [];
+  for (const ball of balls) {
+    const current = overs.at(-1);
+    const last = current?.balls[0];
+    const isSame =
+      last?.run === ball.run && last.innings === ball.innings && last.over === ball.over;
+    if (current && isSame) {
+      current.balls.push(ball);
+      current.runs += ball.runs + ball.extras;
+    } else {
+      overs.push({ balls: [ball], runs: ball.runs + ball.extras });
+    }
+  }
+  return overs;
+}
+
 export function battingFigures(innings: Delivery[], batter: string) {
   const faced = innings.filter((ball) => ball.batter === batter);
   return {
@@ -63,7 +86,7 @@ export function nextOnStrike(ball: Delivery): string {
 export interface Marker {
   /** What a scorer would write in the book. */
   text: string;
-  tone: 'wicket' | 'boundary' | 'plain';
+  tone: 'wicket' | 'six' | 'four' | 'plain';
   /** The same in words, for screen readers. */
   label: string;
 }
@@ -73,7 +96,7 @@ const EXTRA_SHORT = { wide: 'wd', 'no-ball': 'nb', bye: 'b', 'leg-bye': 'lb' };
 export function markerFor(ball: Delivery): Marker {
   const label = describeRuns(ball);
   if (ball.isWicket) return { text: 'W', tone: 'wicket', label: 'wicket' };
-  const tone = ball.runs === 4 || ball.runs === 6 ? 'boundary' : 'plain';
+  const tone = ball.runs === 6 ? 'six' : ball.runs === 4 ? 'four' : 'plain';
   if (ball.extraType) {
     const total = ball.runs + ball.extras;
     const text = `${total === 1 ? '' : total}${EXTRA_SHORT[ball.extraType]}`;
@@ -110,6 +133,14 @@ export function situation(ball: Delivery): string {
   const [fullOvers, extraBalls] = overs.split('.').map(Number);
   const ballsLeft = BALLS_IN_INNINGS - fullOvers * 6 - extraBalls;
   return `Need ${needed} off ${count(ballsLeft, 'ball')}`;
+}
+
+/** A big moment on this ball, in a word or two, or null for an ordinary ball. */
+export function momentOf(ball: Delivery): string | null {
+  if (endsInnings(ball)) return situation(ball);
+  if (ball.isWicket) return 'Wicket';
+  if (ball.runs === 6) return 'Six';
+  return ball.runs === 4 ? 'Four' : null;
 }
 
 /** The score as a person would say it, for screen readers. */

@@ -4,8 +4,10 @@ import {
   battersInOrder,
   battingFigures,
   bowlingFigures,
+  groupByOver,
   markerFor,
   missedSummary,
+  momentOf,
   nextOnStrike,
   situation,
 } from '../../web/src/match/scorecard.ts';
@@ -88,4 +90,13 @@ describe('situation', () => {
 
 it('adds up what a fan missed', () => {
   expect(missedSummary([four, wide, out('bowled')])).toBe('You missed 3 balls: 5 runs, 1 wicket');
+});
+
+it('groups balls into overs, and keeps the same over of two matches apart', () => {
+  const overs = groupByOver([four, wide, ball({ over: 2, runs: 1 }), ball({ run: 2, over: 2 })]);
+  expect(overs.map(({ balls, runs }) => [balls.length, runs])).toEqual([[2, 5], [1, 1], [1, 0]]);
+});
+
+it('names only the big moments', () => {
+  expect([ball(), four, ball({ runs: 6 }), out('bowled')].map(momentOf)).toEqual([null, 'Four', 'Six', 'Wicket']);
 });
