@@ -1040,6 +1040,32 @@ input::placeholder {
   gap: 0.75rem;
 }
 
+.microphone {
+  width: 2.75rem;
+  padding: 0.625rem;
+}
+
+.microphone svg {
+  display: block;
+  fill: currentColor;
+}
+
+.microphone path {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+
+.voice-status {
+  width: 100%;
+  font-size: 0.875rem;
+}
+
+.voice-status:empty {
+  display: none;
+}
+
 .suggestions {
   display: flex;
   flex-wrap: wrap;

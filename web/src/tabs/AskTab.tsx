@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react';
 import type { AskResponse } from '../../../shared/api.ts';
 import { useSession } from '../account/session.tsx';
 import { errorText } from '../api.ts';
+import { useVoice } from './useVoice.ts';
 
 const MAX_LENGTH = 300;
 const SUGGESTIONS = [
@@ -25,10 +26,13 @@ export default function AskTab({ matchId }: { matchId: string }) {
   const [draft, setDraft] = useState('');
   const [exchanges, setExchanges] = useState<Exchange[]>([]);
   const isWaiting = exchanges[0]?.answer === null;
+  const voice = useVoice((text) => setDraft(text.slice(0, MAX_LENGTH)));
+  const isListening = voice.status === 'listening';
 
   async function ask(question: string) {
     if (!user) return askToLogIn();
     if (!question || isWaiting) return;
+    voice.cancel();
     const id = exchanges.length;
     setDraft('');
     setExchanges([{ id, question, answer: null, failed: false }, ...exchanges]);
@@ -49,6 +53,12 @@ export default function AskTab({ matchId }: { matchId: string }) {
     void ask(draft.trim());
   }
 
+  function pressMicrophone() {
+    if (!user) return askToLogIn();
+    if (isListening) voice.stop();
+    else voice.start();
+  }
+
   return (
     <div className="ask">
       <h2>Ask the match</h2>
@@ -59,12 +69,47 @@ export default function AskTab({ matchId }: { matchId: string }) {
           value={draft}
           maxLength={MAX_LENGTH}
           autoComplete="off"
-          placeholder={user ? 'Ask about the score or a player' : 'Log in to ask a question'}
-          onChange={(event) => setDraft(event.target.value)}
+          placeholder={user ? 'Ask a question' : 'Log in to ask'}
+          onChange={(event) => {
+            // Typing takes over, so late words can't replace what the fan types.
+            voice.cancel();
+            setDraft(event.target.value);
+          }}
         />
+        {voice.isAvailable && (
+          <button
+            type="button"
+            className="microphone"
+            aria-label={isListening ? 'Stop listening' : 'Ask by voice'}
+            onClick={pressMicrophone}
+          >
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              {isListening ? (
+                <rect x="6" y="6" width="12" height="12" rx="2" />
+              ) : (
+                <>
+                  <rect x="9" y="3" width="6" height="11" rx="3" />
+                  <path d="M6 11a6 6 0 0 0 12 0M12 17v4" />
+                </>
+              )}
+            </svg>
+          </button>
+        )}
         <button type="submit" className="main-button" disabled={isWaiting}>
           {user ? 'Ask' : 'Log in'}
         </button>
+        <p role="alert" className="problem">{voice.problem}</p>
+        <p role="status" className="voice-status">
+          {isListening && 'Listening… Ask your question.'}
+          {voice.status === 'heard' && 'Check the words, then press Ask.'}
+        </p>
+        {/* Said before the first question, then it makes room for the answers. */}
+        {voice.isAvailable && voice.status === 'idle' && exchanges.length === 0 && (
+          <small>
+            If you speak, your browser may send the sound to its maker, such as Google or Apple, to
+            turn it into text. We only get the text.
+          </small>
+        )}
       </form>
 
       {/* Above the suggestions, so the answer is on screen without scrolling. */}
