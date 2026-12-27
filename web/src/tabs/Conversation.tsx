@@ -1,8 +1,11 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
+import { toast } from 'sonner';
+import type { ChatDeletedResponse } from '../../../shared/api.ts';
 import type { ChatMessage, RoomMessage } from '../../../shared/messages.ts';
 import { useSession } from '../account/session.tsx';
 import { ApiError, errorText } from '../api.ts';
 import type { LiveMatch } from '../match/useMatch.ts';
+import { DeleteMessage } from './DeleteMessage.tsx';
 import { LoadProblem } from './LoadProblem.tsx';
 
 const MAX_LENGTH = 300;
@@ -43,6 +46,26 @@ export function Conversation({ path, roomId, label, live, onRemoved }: Props) {
   /** The message on its way to the server, or an empty text. */
   const [sending, setSending] = useState('');
   const [problem, setProblem] = useState('');
+  /** Messages that came since we last asked for the chat, so its answer may not have them. */
+  const arrived = useRef<Message[]>([]);
+  /** Messages an admin deleted. An answer already on its way may still have them. */
+  const deleted = useRef(new Set<number>());
+  /** Rooms are private, so the admin can delete only from the chat that everyone can read. */
+  const canDelete = roomId === null && user?.role === 'admin';
+  /** The message the admin is being asked about. */
+  const [askingId, setAskingId] = useState<number | null>(null);
+  const isAsking = canDelete && Boolean(messages?.some(({ id }) => id === askingId));
+
+  const show = useCallback((message: Message) => {
+    if (deleted.current.has(message.id)) return;
+    arrived.current.push(message);
+    setMessages((old) => merge(old ?? [], [message]));
+  }, []);
+
+  const hide = useCallback((id: number) => {
+    deleted.current.add(id);
+    setMessages((old) => old && old.filter((message) => message.id !== id));
+  }, []);
 
   // Opens the room on the live connection, again after every reconnect.
   useEffect(() => {
@@ -51,11 +74,17 @@ export function Conversation({ path, roomId, label, live, onRemoved }: Props) {
     return () => sendLive({ type: 'watch-room', roomId: null });
   }, [roomId, token, liveCount, sendLive]);
 
-  // Missed chat is not replayed, so load it again after every reconnect.
+  // Missed chat is not replayed, so load it again after every reconnect. The answer replaces the
+  // old list, because a message can also have been deleted while we were away.
   useEffect(() => {
     let cancelled = false;
+    arrived.current = [];
     callAsFan<{ messages: Message[] }>(path).then(
-      (answer) => !cancelled && setMessages((old) => merge(old ?? [], answer.messages)),
+      (answer) => {
+        if (cancelled) return;
+        const all = merge(answer.messages, arrived.current);
+        setMessages(all.filter(({ id }) => !deleted.current.has(id)));
+      },
       (error: unknown) => {
         if (cancelled) return;
         if (isRemoval(error)) onRemoved?.();
@@ -71,23 +100,25 @@ export function Conversation({ path, roomId, label, live, onRemoved }: Props) {
     () =>
       subscribe((event) => {
         if (roomId === null) {
-          if (event.type === 'chat') setMessages((old) => merge(old ?? [], [event.message]));
+          if (event.type === 'chat') show(event.message);
+          else if (event.type === 'chat-deleted') hide(event.id);
         } else if (event.type === 'room-chat' && event.message.roomId === roomId) {
-          setMessages((old) => merge(old ?? [], [event.message]));
+          show(event.message);
         } else if (event.type === 'room-ready' && event.roomId === roomId) {
           // A message can come between loading the chat and the room opening, so load once more.
           setAttempt((old) => old + 1);
         }
       }),
-    [subscribe, roomId],
+    [subscribe, roomId, show, hide],
   );
 
-  // Stay at the newest message, unless the fan has scrolled up to read.
+  // Stay at the newest message, unless the fan has scrolled up to read. While the admin is asked
+  // about a message, new ones must not push it away.
   const list = useRef<HTMLOListElement>(null);
   const isAtEnd = useRef(true);
   useEffect(() => {
-    if (isAtEnd.current && list.current) list.current.scrollTop = list.current.scrollHeight;
-  }, [messages, sending]);
+    if (isAtEnd.current && !isAsking && list.current) list.current.scrollTop = list.current.scrollHeight;
+  }, [messages, sending, isAsking]);
 
   function noteScroll() {
     const { scrollTop, scrollHeight, clientHeight } = list.current!;
@@ -105,7 +136,7 @@ export function Conversation({ path, roomId, label, live, onRemoved }: Props) {
     setSending(text);
     try {
       const { message } = await callAsFan<{ message: Message }>(path, { text });
-      setMessages((old) => merge(old ?? [], [message]));
+      show(message);
     } catch (error) {
       if (isRemoval(error) && onRemoved) return onRemoved();
       setProblem(errorText(error));
@@ -113,6 +144,22 @@ export function Conversation({ path, roomId, label, live, onRemoved }: Props) {
       setDraft((current) => current || text);
     }
     setSending('');
+  }
+
+  function stopAsking() {
+    setAskingId(null);
+    list.current?.focus({ preventScroll: true }); // The button that had the focus is gone.
+  }
+
+  async function remove(id: number) {
+    try {
+      await callAsFan<ChatDeletedResponse>(`${path}/${id}`, undefined, 'DELETE');
+      hide(id);
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 404) hide(id); // Already deleted.
+      else toast(errorText(error));
+    }
+    stopAsking();
   }
 
   if (!messages && failed) {
@@ -137,6 +184,15 @@ export function Conversation({ path, roomId, label, live, onRemoved }: Props) {
         {messages?.map((message) => (
           <li key={message.id} className={message.user.id === user?.id ? 'mine' : undefined}>
             <b>{message.user.name}</b> {message.text}
+            {canDelete && (
+              <DeleteMessage
+                name={message.user.name}
+                isAsking={message.id === askingId}
+                onAsk={() => setAskingId(message.id)}
+                onKeep={stopAsking}
+                onDelete={() => remove(message.id)}
+              />
+            )}
           </li>
         ))}
         {sending && (

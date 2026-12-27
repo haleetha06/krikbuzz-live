@@ -67,6 +67,7 @@ While changing code, run `npm run dev:server` and `npm run dev:web` in two termi
 | `POST /api/matches/:id/ask` `{question}` | `{"answer","answered","ballSeq"}`. `answered` is false when the match data can't answer. Needs a login. 429 after 30 questions in a minute. |
 | `GET /api/matches/:id/chat` | `{"messages":[...]}`, the newest 50, oldest first. No login needed. |
 | `POST /api/matches/:id/chat` `{text}` | 201 `{"message"}`. 400 if empty or over 300 characters, 401 without a token, 422 if abusive, 429 after 5 messages in 10 seconds. |
+| `DELETE /api/matches/:id/chat/:messageId` | Admin only. `{"deleted":<id>}`, and the message is gone for everyone. 401 without a token, 403 for a fan, 404 if there is no such message. |
 | `GET /api/rooms` | `{"rooms":[{"id","name","code","team","members"}]}`, the rooms you are in. This and every room address below needs a login. |
 | `POST /api/rooms` `{name}` | 201 `{"room"}` with its new code. 422 for an abusive name, 409 if you are in 20 rooms, 429 after 5 new rooms in 10 minutes. |
 | `POST /api/rooms/join` `{code}` or `{team}` | `{"room"}`. 404 if no room has the code, 409 if you are in 20 rooms, 429 after 10 tries in a minute. |
@@ -80,6 +81,8 @@ While changing code, run `npm run dev:server` and `npm run dev:web` in two termi
 Send the token as `Authorization: Bearer <token>`. Everyone who signs up is a fan. The only admin is the account in the server's `ADMIN_EMAIL` and `ADMIN_PASSWORD` settings.
 
 New chat messages reach every connected fan on the same WebSocket, as `{"type":"chat","message":{...}}`. Missed chat is not replayed, so the app loads the newest 50 again after it reconnects.
+
+**When a bad message gets through,** the admin logs in to the app and taps Delete under it in the Everyone chat. The server checks the role, deletes the message for good, and sends `{"type":"chat-deleted","matchId","id"}` to every connected fan, so it leaves their screens at once. This does not cover rooms, because the admin is not a member and cannot read them.
 
 **Known limit:** a new fan who connects to the WebSocket with `since=0` gets the newest 1,000 balls (about 40 minutes), because sending the whole history to everyone who opens the app would be slow. A `history` message sent first says `"truncated": true` when this happens. Any other `since` gets every ball after it, and the API returns the full history for `since=0`.
 

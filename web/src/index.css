@@ -1074,6 +1074,32 @@ input::placeholder {
   color: var(--lime);
 }
 
+/* Only the admin sees these */
+.chat .delete {
+  display: block;
+  margin-left: -0.75rem;
+  font-size: 0.8125rem;
+  color: var(--problem);
+  background: none;
+}
+
+.delete-ask {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+  margin-block: 0.375rem;
+}
+
+.delete-ask button {
+  background: var(--night);
+}
+
+.delete-ask p {
+  width: 100%;
+  font-weight: 600;
+}
+
 /* The chats a fan can switch between, in one row that slides sideways */
 .rooms {
   display: flex;

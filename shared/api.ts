@@ -66,6 +66,12 @@ export interface ChatResponse {
   message: ChatMessage;
 }
 
+/** DELETE /api/matches/:id/chat/:messageId, for an admin only. */
+export interface ChatDeletedResponse {
+  /** The id of the message that is gone. */
+  deleted: number;
+}
+
 export interface Room {
   id: string;
   name: string;
