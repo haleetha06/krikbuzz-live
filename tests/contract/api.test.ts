@@ -146,4 +146,21 @@ describe('a deploy, when two copies of the server overlap', () => {
     fanOfNew.leave();
     expect(fanOfNew.seqs).toEqual(countFrom(lastSeen + 1, fanOfNew.balls.length));
   });
+
+  it('plays on when a lost connection still holds the lock', async () => {
+    await server.stop();
+    // Postgres does not know yet that the server on the other end has gone.
+    const lost = await pool.connect();
+    lost.on('error', () => undefined);
+    await lost.query('SELECT pg_advisory_lock(hashtext($1))', ['match loop: demo']);
+
+    server = await startServer({ pool, port: 0, ballIntervalMs: BALL_INTERVAL_MS, jwtSecret: JWT_SECRET });
+    const fan = new Fan(server.port, 'matchId=demo&since=0');
+    await waitUntil(() => fan.balls.length > 0);
+    const stuckAt = fan.seqs.at(-1)!;
+    await vi.waitUntil(() => fan.seqs.at(-1)! > stuckAt + 100, { timeout: 12_000, interval: 50 });
+    fan.leave();
+    expect(fan.seqs).toEqual(countFrom(fan.seqs[0], fan.balls.length));
+    lost.release(true);
+  }, 25_000);
 });

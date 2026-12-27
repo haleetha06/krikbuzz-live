@@ -58,6 +58,7 @@ The app checks as well (`web/src/match/connection.ts`):
 - **Starting waits for the database.** If the database refuses the first tries, the app keeps trying for about a minute instead of stopping.
 - **Database changes run first, in one transaction.** If one file fails, none of them are kept, and the log names the file. Two copies cannot run them together: the second waits up to 60 seconds, then stops with a message and is started again.
 - **A lost database connection** is written to the log. The match carries on with a new one.
+- **A connection can also be lost without either side being told.** Postgres then keeps the old connection, and the match lock with it, so no copy can play a ball while `/api/health` still says ok. On 27 Dec 2026 the live match stopped for 28 minutes. We have not proven that this was the cause, but cutting the connection in a local test stopped the match in the same way. Now, if no ball is played for 6 seconds, the server ends the connection that holds the lock. In the same test the match was back after 20 seconds, most of it waiting to be sure that the connection was dead.
 
 ## Opening the app with no network
 
