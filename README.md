@@ -181,11 +181,43 @@ AI did a lot of the work on this project. This section says what it did, what wa
 | Features | Most of the ideas, such as celebrating with a fan's team, the win card to share, chat rooms with codes, the ball animations, and keeping the score visible during an ad | Claude worked out the details and built them |
 | Look | References from Dribbble, Behance, GitHub projects and real cricket apps, and turning down versions | Claude designed and built the screens from them |
 | Code, tests and documents | Asking for each part, choosing skills (extra instructions) for the AI to use, and deciding what was merged | Claude wrote them, as pull requests |
-| Testing | Trying the app by hand. This found Tamil swear words getting through the chat, and led to a better log-in. Also the idea of having separate AI agents each use the app as a different cricket fan. | Claude wrote the automated tests and the 50-fan test. The AI fans started on 27 Dec, and their findings are not included here. They are simulated feedback, not real users. |
+| Testing | Trying the app by hand. This found Tamil swear words getting through the chat, and led to a better log-in. Also the idea of having separate AI agents each use the app as a different cricket fan. | Claude wrote the automated tests and the 50-fan test. Six AI fans ran on 27 Dec. The two serious problems and four of the small ones they found are fixed (PR 28). They are simulated feedback, not real users. |
 | Review | Reviewing the pull requests, and asking for automatic checks on every change | A second Claude Code reviewed the pull requests too. Claude suggested the automatic checks and set up the ones in this repo. |
 | Going online | Creating the accounts, entering the secrets, running the 50-fan test on the live link, and having UptimeRobot check the app every 5 minutes | Claude wrote the Render file and the instructions |
 
 The commits are in the repository owner's name. Claude wrote the code in them.
+
+### The owner's ideas, checks and change requests
+
+The organisers' brief set the required features. These came on top of it, from the person who owns this repo. Claude built them.
+
+**Ideas**
+
+- **Chat rooms with a code** to share with friends, leaving a room, and rooms for fans of the same team (PR 21).
+- **The win card:** a picture to share in any app when a fan's team wins (PR 19).
+- **Celebrating with a fan's team**, and kind words when it loses.
+- **The ball animations** behind the score.
+- **Keeping the score under an ad.** Friends said that ads come at the important moments. Ads pay for an app, so the idea was to keep the ad and show a small live scorecard below it (PR 22).
+- **Sounds from real recordings**, because generated ones would sound odd (PR 20).
+- **Testing with AI fans:** separate agents with different personalities, each working alone so that the test is fair.
+- **An opening** where a bat hits the green ball and it cracks the screen from the inside, with its own sound (PR 32).
+
+**Checks, and what changed after them**
+
+| What the owner did or noticed | What changed |
+| --- | --- |
+| Tried Tamil swear words in the live chat, and they got through | The word list and Gemini's instructions now cover Tamil (PR 18) |
+| Logged in with an account that didn't exist, and found the message confusing. Asked for a login like real apps have. | An offer to sign up with the same email, a way to show the password, and "Forgot password?" once an email sender is set up (PRs 25 and 26) |
+| Asked that only the ad is heard during an ad | The crowd and bat go silent until it ends (PR 29) |
+| Saw that nobody is told when someone leaves a room | "Ravi left the room" now shows in the chat (PR 29) |
+| Asked for a way to delete a message | Fans can delete their own (PR 29) |
+| Read the AI fans' findings and asked for all the proposed fixes | "The last 5 overs" is answered for those overs, big text fits the screen, and four smaller fixes (PR 28) |
+| Listened to the match sounds before they were merged | Approved as they were |
+| Turned the network off and on while using the live app | Nothing. The owner's screenshots show it reconnecting, then "You missed 4 balls" and "You missed 14 balls". |
+
+**How changes got in.** Nothing was merged without the owner's go-ahead. The owner had a second AI review the pull requests, and set a rule for its optional suggestions: do each one now or say why not, never "later".
+
+**Asked for, but not built yet:** ads at set intervals, a better place for the demo ad button, user profiles, leaderboards by room, friends, team or country, voice chat, and light and dark modes. There wasn't time to build and test them safely before the deadline.
 
 ### Where AI got it wrong
 
