@@ -3,6 +3,12 @@ import jwt from 'jsonwebtoken';
 const ALGORITHM = 'HS256';
 const SHORTEST_SECRET = 32;
 
+/** Who a token belongs to, and when it stops working, in milliseconds like Date.now(). */
+export interface Login {
+  userId: string;
+  expiresAt: number;
+}
+
 /** Makes and checks login tokens. A token holds only the user's id, never their role. */
 export class Tokens {
   private readonly secret: string;
@@ -18,11 +24,11 @@ export class Tokens {
     return jwt.sign({}, this.secret, { algorithm: ALGORITHM, subject: userId, expiresIn: '7d' });
   }
 
-  /** Returns the user's id, or null if the token is fake, changed or expired. */
-  read(token: string): string | null {
+  /** Returns whose token it is, or null if the token is fake, changed or expired. */
+  read(token: string): Login | null {
     try {
-      const { sub } = jwt.verify(token, this.secret, { algorithms: [ALGORITHM] });
-      return typeof sub === 'string' ? sub : null;
+      const { sub, exp } = jwt.verify(token, this.secret, { algorithms: [ALGORITHM] }) as jwt.JwtPayload;
+      return typeof sub === 'string' && exp ? { userId: sub, expiresAt: exp * 1_000 } : null;
     } catch {
       return null;
     }

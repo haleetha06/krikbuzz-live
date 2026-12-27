@@ -4,16 +4,20 @@ import type { AddressInfo } from 'node:net';
 import { setTimeout as wait } from 'node:timers/promises';
 import type pg from 'pg';
 import { CommentaryBook } from './ai/commentary.ts';
-import { loadCommentary, startCommentaryWriter } from './ai/commentaryWriter.ts';
+import { loadCommentary, startWriter } from './ai/commentaryWriter.ts';
+import { SummaryBook } from './ai/summary.ts';
+import { loadSummaries } from './ai/summaryWriter.ts';
 import type { Gemini } from './ai/gemini.ts';
 import { createApp } from './app.ts';
 import { Tokens } from './auth/tokens.ts';
 import { BallStore } from './db/balls.ts';
 import { PredictionStore } from './db/predictions.ts';
+import { RoomStore } from './db/rooms.ts';
 import { loadScripts } from './db/scripts.ts';
 import { UserStore } from './db/users.ts';
 import { MatchHub } from './realtime/hub.ts';
 import { LiveLeaderboard } from './realtime/liveLeaderboard.ts';
+import { RoomHub } from './realtime/roomHub.ts';
 import { attachSocketServer } from './realtime/socketServer.ts';
 import { startMatchLoop } from './sim/loop.ts';
 
@@ -35,7 +39,9 @@ export async function startServer(options: {
   const scripts = await loadScripts(pool);
   const commentary = new CommentaryBook(scripts);
   await loadCommentary(pool, commentary);
-  const store = new BallStore(pool, scripts, commentary);
+  const summaries = new SummaryBook(scripts);
+  await loadSummaries(pool, summaries);
+  const store = new BallStore(pool, scripts, commentary, summaries);
 
   const users = new UserStore(pool);
 
@@ -54,10 +60,14 @@ export async function startServer(options: {
   }
 
   const tokens = new Tokens(jwtSecret);
+  const rooms = new RoomStore(pool);
+  const roomHub = new RoomHub(rooms, tokens);
   const server = createServer(
-    createApp({ pool, store, hubs, users, tokens, gemini, predictions, leaderboards }),
+    createApp({
+      pool, store, hubs, users, tokens, gemini, predictions, leaderboards, rooms, roomHub,
+    }),
   );
-  const sockets = attachSocketServer(server, hubs);
+  const sockets = attachSocketServer(server, hubs, roomHub);
   const stopLoops = [...hubs.values()].map((hub) =>
     startMatchLoop({ pool, hub, ballIntervalMs }),
   );
@@ -73,10 +83,11 @@ export async function startServer(options: {
   const [firstMatch] = hubs.keys();
   const stopWriter =
     gemini &&
-    startCommentaryWriter({
+    startWriter({
       pool,
       gemini,
       book: commentary,
+      summaries,
       position: () => store.position(firstMatch),
       pauseMs: commentaryPauseMs,
     });

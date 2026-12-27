@@ -33,6 +33,7 @@ While changing code, run `npm run dev:server` and `npm run dev:web` in two termi
 | `npm run test:contract` | Calls the API and the live feed and checks each answer (needs the database) |
 | `npm run test:clients` | Connects 50 fans and fails if any ball is missed, repeated, out of order or over 1 second late |
 | `npm run test:screens` | Opens the built app in a browser at phone size: layout, lost network, opening offline, keyboard, accessibility (needs the database, `npm run build`, and once `npx playwright install chromium`) |
+| `npm run try:commentary` | Asks Gemini for about 34 lines and 4 innings summaries, and shows which ones pass our checks. Sends two requests. Needs `GEMINI_API_KEY`, no database. |
 | `npm run build` | Builds the web app into `web/dist` |
 
 ## Folders
@@ -48,9 +49,11 @@ While changing code, run `npm run dev:server` and `npm run dev:web` in two termi
 | `server/src/realtime` | Sends balls to fans and replays the ones they missed |
 | `server/migrations` | Database changes as plain SQL, run once each in name order |
 | `web/src/match` | The scoreboard, the ball feed, and the connection that keeps them live |
-| `web/src/tabs` | Predict, Leaders, Chat and Ask |
+| `web/src/tabs` | Predict, Leaders, Chat with its rooms, and Ask |
 | `web/src/team` | The fan's favourite team: picking it, and the celebrations and kind words |
+| `web/src/sound` | The match sounds and the button that turns them on |
 | `web/src/account` | Sign-up, log-in and who is logged in |
+| `web/src/ad` | The demo ad and the small live score under it |
 | `shared` | Types used by both the server and the web app |
 | `tests` | Automated tests |
 
@@ -67,6 +70,12 @@ While changing code, run `npm run dev:server` and `npm run dev:web` in two termi
 | `POST /api/matches/:id/ask` `{question}` | `{"answer","answered","ballSeq"}`. `answered` is false when the match data can't answer. Needs a login. 429 after 30 questions in a minute. |
 | `GET /api/matches/:id/chat` | `{"messages":[...]}`, the newest 50, oldest first. No login needed. |
 | `POST /api/matches/:id/chat` `{text}` | 201 `{"message"}`. 400 if empty or over 300 characters, 401 without a token, 422 if abusive, 429 after 5 messages in 10 seconds. |
+| `DELETE /api/matches/:id/chat/:messageId` | Admin only. `{"deleted":<id>}`, and the message is gone for everyone. 401 without a token, 403 for a fan, 404 if there is no such message. |
+| `GET /api/rooms` | `{"rooms":[{"id","name","code","team","members"}]}`, the rooms you are in. This and every room address below needs a login. |
+| `POST /api/rooms` `{name}` | 201 `{"room"}` with its new code. 422 for an abusive name, 409 if you are in 20 rooms, 429 after 5 new rooms in 10 minutes. |
+| `POST /api/rooms/join` `{code}` or `{team}` | `{"room"}`. 404 if no room has the code, 409 if you are in 20 rooms, 429 after 10 tries in a minute. |
+| `POST /api/rooms/:id/leave` | `{"left":true}` |
+| `GET` and `POST /api/rooms/:id/chat` | The same as the match chat, but 403 for anyone who is not a member. |
 | `POST /api/matches/:id/predictions` `{innings,over,bucket}` | 201 `{"prediction"}`. `bucket` is `0-5`, `6-10` or `11+`. 409 if the over has started or you already predicted it. Needs a login. |
 | `GET /api/matches/:id/predictions` | `{"predictions":[...]}`, your own newest 20. Needs a login. |
 | `GET /api/matches/:id/leaderboard` | `{"leaderboard":[{"rank","userId","name","points"}]}`, best first, up to 500. Send a token to get your own row too if you are further down. |
@@ -76,7 +85,18 @@ Send the token as `Authorization: Bearer <token>`. Everyone who signs up is a fa
 
 New chat messages reach every connected fan on the same WebSocket, as `{"type":"chat","message":{...}}`. Missed chat is not replayed, so the app loads the newest 50 again after it reconnects.
 
+**When a bad message gets through,** the admin logs in to the app and taps Delete under it in the Everyone chat. The server checks the role, deletes the message for good, and sends `{"type":"chat-deleted","matchId","id"}` to every connected fan, so it leaves their screens at once. This does not cover rooms, because the admin is not a member and cannot read them.
+
 **Known limit:** a new fan who connects to the WebSocket with `since=0` gets the newest 1,000 balls (about 40 minutes), because sending the whole history to everyone who opens the app would be slow. A `history` message sent first says `"truncated": true` when this happens. Any other `since` gets every ball after it, and the API returns the full history for `since=0`.
+
+## Chat rooms
+
+Beside the chat for everyone, a fan can make a room and share its 6-character code, join a friend's room with a code, or join the room for fans of their team. They can leave at any time, and the code still works for coming back.
+
+- **Only members can read or write.** The server checks it on every request. To get new messages live, the app sends `{"type":"watch-room","roomId","token"}` on the WebSocket it already has, and gets `{"type":"room-chat","message":{...}}`. A connection that never asks gets nothing about rooms.
+- **The same moderation** as the public chat. The limit of 5 messages in 10 seconds counts both together. Room names are checked with the word list only.
+
+**Known limits:** anyone with the code can join, and there is no way to remove a member. New members can read the room's newest 50 messages. The app does not show which rooms have unread messages. Anyone can join a team's room, because the team is a choice, not something we can check.
 
 ## Predictions
 
@@ -100,14 +120,25 @@ A fan can pick a favourite team, with or without an account. The app then takes 
 | Their six, or a wicket they take | Confetti and floodlights in the team's colour, and a line such as "What a hit, Neel Samudra!" |
 | Their four | The team's colour and a short cheer |
 | They lose a wicket, or are hit for a boundary | The lights soften: "Deep breath. 6 wickets still in hand." |
-| They win or lose | A result card with their own top scorer and best bowler. It stays for 3 overs of the next match, or until it is closed. |
+| They win | "Hurray!", and a win card: a picture of the team with the trophy, both scores and their best players. The fan can share it to any app or save it. It stays for 10 overs of the next match, or until it is closed. |
+| They lose or tie | A result card with their own top scorer and best bowler. It stays for 3 overs. |
 
 - **The score never waits.** The message comes from the ball that is already on screen, with no request to the server. Confetti is drawn behind the score and keeps to the sides. The next ball ends any celebration. The result card pushes the feed down and does not cover it.
 - **Every name and number comes from the balls** (`team/mood.ts`), not from AI. If the app doesn't have every ball of an innings, it names no best player.
+- **The win card is drawn on the fan's phone** (`team/winPicture.ts`), with no AI image, photo or upload. That code loads only after a win, and draws a second after the winning ball. Share opens the phone's own share menu, and only shows where the browser can share pictures. Save works everywhere. On an iPhone, it first shows the picture big and says to press and hold it, because a download there does not go to the photos. The card says that the match is simulated, because the picture travels without the app.
 - **If a fan's team is not playing**, the app asks which side to back for that match only.
 - **To change the look**, edit `team/team.css`. It holds the team colours and what each mood looks like.
 
 **Known limit:** the team is saved in the browser, not in the account, so a fan picks it again on another phone.
+
+## Match sounds
+
+The speaker button at the top turns on the sound of a ground: a quiet crowd, the bat, the stumps, and a crowd that takes the side of the fan's team. It cheers their six and their wickets, groans when they lose one, and roars when they win. With no team picked, it cheers every big moment.
+
+- **Real recordings, not generated.** The crowd was recorded in the stands at a Twenty20 match, and the bat in a practice net. The stumps are wooden sticks thrown together, because we found no free recording of real stumps. All of them are CC0, and [CREDITS.md](web/public/sounds/CREDITS.md) lists who recorded each one.
+- **Off until the fan taps the button**, on every visit.
+- **The score never waits.** The files, about 360 KB together, are downloaded only after that tap. If they don't load or play, the match goes on without them.
+- **Sounds never pile up.** A new crowd reaction fades out the last one, balls missed while away are silent, and so is a hidden page.
 
 ## How the AI is kept honest
 
@@ -115,7 +146,9 @@ The AI is Google's Gemini, on its free tier. Without a `GEMINI_API_KEY` the app 
 
 **Ask the match.** The AI never writes an answer or a number. It only picks a topic from a fixed list, such as "top scorer", or "cannot answer" (`ai/ask.ts`). Our code then finds the player, over or innings in the question, adds up the stored balls and writes the sentence (`ai/topics.ts`). If the AI is off or fails, keywords pick the topic. The worst the AI can do is pick the wrong topic, and every answer says what its numbers are.
 
-**Commentary.** The demo replays 8 simulated matches, so each ball needs only one line, ever. A background job sends Gemini 10 balls at a time, ahead of the match, with only the names and what happened. `ai/lineCheck.ts` then refuses a line that has another number, an unknown name, a different result, a shot or a place, and the ball keeps a line made by code. Good lines are kept in the database and in memory, so a ball never waits for the AI. Each ball carries its line as `commentary: {"text","source"}`, where `source` is `ai` or `template`.
+**Commentary.** The demo replays 8 simulated matches, so each ball needs only one line, ever. A background job sends Gemini 20 balls at a time, ahead of the match, with only the names and what happened. `ai/lineCheck.ts` then refuses a line that has another number, an unknown name, a different result, a shot or a place, or the bowler on a bye or a run out, and the ball keeps a line made by code. Good lines are kept in the database and in memory, so a ball never waits for the AI. Each ball carries its line as `commentary: {"text","source"}`, where `source` is `ai` or `template`. The instructions are in `ai/commentaryPrompt.ts`. Raising their version number has every line written again, and each ball keeps its older line until a new one passes the check.
+
+**Innings summary.** The ball that ends an innings also carries `inningsSummary: {"text","highlights","source"}`, with 3 highlights. Our code works out the facts and writes them as sentences (`ai/summary.ts`). The AI may only reword the score and the highlights, with the same numbers and names in the same order, or our own sentences are used. It is never given the result: who won is always written by our code.
 
 **Known limits.** The commentary check looks at words, not meaning. It would miss a line that swaps the batter and the bowler. For the first minutes after the key is added, some balls still have a template line.
 
@@ -161,6 +194,16 @@ AI is not used for the score, the order of the balls, prediction points, the lea
 - **Screen readers** hear boundaries, wickets and the end of each over. Reading out every ball would never let them finish.
 
 Libraries used on the screens: [Radix Tabs](https://www.radix-ui.com/primitives) (tabs that work with a keyboard) and [Sonner](https://github.com/emilkowalski/sonner) (short messages), both MIT, and the [Barlow Condensed](https://fontsource.org/fonts/barlow-condensed) typeface by The Barlow Project Authors, under the Open Font License.
+
+## An ad that never costs a ball
+
+Ads pay for a match centre, but fans lose the score when one covers the screen. Here the ad keeps a small live scorecard under it: the score, the overs, what is needed, the last six balls, the newest line of commentary, and the same lime or red flash for a boundary or a wicket.
+
+- **See it now:** press "See a demo ad" under the newest over, or open the app with `/?ad` at the end of the address.
+- **When it shows:** once in a match, 2 seconds after the first innings ends, and only to a fan on the Live tab, so it never interrupts a prediction, a chat message or a question. A laptop always has one of those open beside the feed, so there it plays only when asked for. It can be closed at once, and closes itself after 15 seconds.
+- **No ball is missed.** The ad is drawn on top of the match, which keeps its connection and receives every ball behind it. `tests/screens/ad.spec.ts` checks the small score on every ball during an ad, and then that all of them are in the feed.
+- **It is only a demonstration.** The brand is invented, and the ad is drawn in code. There is no ad network and no tracking.
+- **Nothing else is lost.** A prediction's result that comes in during the ad is shown as soon as the ad has gone.
 
 ## Speed test
 

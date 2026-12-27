@@ -1,138 +1,148 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react';
-import type { ChatHistoryResponse, ChatResponse } from '../../../shared/api.ts';
-import type { ChatMessage } from '../../../shared/messages.ts';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { toast } from 'sonner';
+import type { Room, RoomsResponse } from '../../../shared/api.ts';
 import { useSession } from '../account/session.tsx';
-import { callApi, errorText } from '../api.ts';
+import { errorText } from '../api.ts';
 import type { LiveMatch } from '../match/useMatch.ts';
+import { EVERYONE, FIND_ROOM, type ChatPlace } from './chatPlace.ts';
+import { Conversation } from './Conversation.tsx';
+import { FindRoom } from './FindRoom.tsx';
 import { LoadProblem } from './LoadProblem.tsx';
-
-const MAX_LENGTH = 300;
-const MESSAGES_TO_KEEP = 200;
+import { RoomBar } from './RoomBar.tsx';
 
 interface Props {
   matchId: string;
   live: LiveMatch;
+  place: ChatPlace;
+  onPlace(place: ChatPlace): void;
 }
 
-/** Joins two lists without repeats, oldest first. Our own message arrives twice. */
-function merge(old: ChatMessage[], added: ChatMessage[]): ChatMessage[] {
-  const byId = new Map([...old, ...added].map((message) => [message.id, message]));
-  return [...byId.values()].sort((a, b) => a.id - b.id).slice(-MESSAGES_TO_KEEP);
-}
-
-export default function ChatTab({ matchId, live }: Props) {
-  const { user, askToLogIn, callAsFan } = useSession();
-  const { subscribe, liveCount } = live;
-  const [messages, setMessages] = useState<ChatMessage[] | null>(null);
+/** Everyone's chat, and the rooms this fan is in. */
+export default function ChatTab({ matchId, live, place, onPlace }: Props) {
+  const { user, callAsFan } = useSession();
+  const { liveCount } = live;
+  const userId = user?.id;
+  /** Kept with the fan they belong to, so the next one to log in never sees them. */
+  const [loaded, setLoaded] = useState<{ userId: string; rooms: Room[] } | null>(null);
+  const rooms = loaded && loaded.userId === userId ? loaded.rooms : null;
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(1);
-  const [draft, setDraft] = useState('');
-  /** The message on its way to the server, or an empty text. */
-  const [sending, setSending] = useState('');
-  const [problem, setProblem] = useState('');
-  const path = `/api/matches/${matchId}/chat`;
 
-  // Missed chat is not replayed, so load it again after every reconnect.
+  // Loads again whenever the fan moves to another chat, so the number of members stays right.
   useEffect(() => {
+    if (!userId) return;
     let cancelled = false;
-    callApi<ChatHistoryResponse>(path).then(
-      (answer) => !cancelled && setMessages((old) => merge(old ?? [], answer.messages)),
+    callAsFan<RoomsResponse>('/api/rooms').then(
+      (answer) => {
+        if (cancelled) return;
+        setLoaded({ userId, rooms: answer.rooms });
+        setFailed(false);
+      },
       () => !cancelled && setFailed(true),
     );
     return () => {
       cancelled = true;
     };
-  }, [path, liveCount, attempt]);
+  }, [userId, callAsFan, liveCount, attempt, place]);
 
-  useEffect(
-    () =>
-      subscribe((event) => {
-        if (event.type === 'chat') setMessages((old) => merge(old ?? [], [event.message]));
-      }),
-    [subscribe],
-  );
-
-  // Stay at the newest message, unless the fan has scrolled up to read.
-  const list = useRef<HTMLOListElement>(null);
-  const isAtEnd = useRef(true);
+  // The chosen chat can be outside the row when a fan is in many rooms.
+  const row = useRef<HTMLDivElement>(null);
+  const roomCount = rooms?.length;
   useEffect(() => {
-    if (isAtEnd.current && list.current) list.current.scrollTop = list.current.scrollHeight;
-  }, [messages, sending]);
+    const chosen = row.current?.querySelector('[aria-pressed="true"]');
+    chosen?.scrollIntoView({ inline: 'nearest', block: 'nearest' });
+  }, [place, roomCount]);
 
-  function noteScroll() {
-    const { scrollTop, scrollHeight, clientHeight } = list.current!;
-    isAtEnd.current = scrollHeight - scrollTop - clientHeight < 40;
+  const forget = useCallback(
+    (roomId: string) => {
+      setLoaded((old) => old && { ...old, rooms: old.rooms.filter(({ id }) => id !== roomId) });
+      onPlace(EVERYONE);
+    },
+    [onPlace],
+  );
+  const openRoom = rooms?.find(({ id }) => id === place);
+  const openRoomId = openRoom?.id;
+  const handleRemoved = useCallback(() => {
+    if (!openRoomId) return;
+    toast('You are not in that room any more.');
+    forget(openRoomId);
+  }, [openRoomId, forget]);
+
+  function enter(room: Room) {
+    if (!userId) return;
+    const others = (rooms ?? []).filter(({ id }) => id !== room.id);
+    setLoaded({ userId, rooms: [...others, room] });
+    onPlace(room.id);
   }
 
-  async function send(event: FormEvent) {
-    event.preventDefault();
-    if (!user) return askToLogIn();
-    const text = draft.trim();
-    if (!text || sending) return;
-    isAtEnd.current = true;
-    setDraft('');
-    setProblem('');
-    setSending(text);
+  async function leave(room: Room) {
     try {
-      const { message } = await callAsFan<ChatResponse>(path, { text });
-      setMessages((old) => merge(old ?? [], [message]));
+      await callAsFan(`/api/rooms/${room.id}/leave`, {});
+      forget(room.id);
+      toast(`You left ${room.name}.`);
     } catch (error) {
-      setProblem(errorText(error));
-      // Give the text back to fix or send again, unless a new one was started.
-      setDraft((current) => current || text);
+      toast(errorText(error));
     }
-    setSending('');
   }
 
-  if (!messages && failed) {
-    return (
-      <LoadProblem
-        what="the chat"
-        onRetry={() => {
-          setFailed(false);
-          setAttempt(attempt + 1);
-        }}
-      />
-    );
-  }
-
+  const isFinding = place === FIND_ROOM;
+  // Not everyone's chat in the meantime: a message for friends could end up there.
+  const isWaiting = Boolean(user) && !rooms && !isFinding && place !== EVERYONE;
+  const retry = () => {
+    setFailed(false);
+    setAttempt(attempt + 1);
+  };
   return (
     <div className="chat">
-      <ol ref={list} onScroll={noteScroll} aria-label="Fan chat" aria-live="polite" tabIndex={0}>
-        {!messages && <li className="quiet">Loading the chat…</li>}
-        {messages?.length === 0 && !sending && (
-          <li className="quiet">Nobody has said anything yet. Start the chat.</li>
-        )}
-        {messages?.map((message) => (
-          <li key={message.id} className={message.user.id === user?.id ? 'mine' : undefined}>
-            <b>{message.user.name}</b> {message.text}
-          </li>
-        ))}
-        {sending && (
-          <li className="mine quiet">
-            <b>{user?.name}</b> {sending} <small>Sending…</small>
-          </li>
-        )}
-      </ol>
-
-      <form onSubmit={send} className="composer">
-        <p role="alert" className="problem">{problem}</p>
-        <label htmlFor="chat-text" className="sr-only">Your message</label>
-        <input
-          id="chat-text"
-          value={draft}
-          maxLength={MAX_LENGTH}
-          autoComplete="off"
-          placeholder={user ? 'Say something about the match' : 'Log in to join the chat'}
-          onChange={(event) => setDraft(event.target.value)}
-        />
-        <button type="submit" className="main-button" disabled={Boolean(sending)}>
-          {user ? 'Send' : 'Log in'}
+      <div ref={row} className="rooms" role="group" aria-label="Chats">
+        <button type="button" aria-pressed={!isFinding && !isWaiting && !openRoom} onClick={() => onPlace(EVERYONE)}>
+          Everyone
         </button>
-        <small>
-          Google’s AI may check messages for abuse, and Google may use them to improve its products.
-        </small>
-      </form>
+        {rooms?.map((room) => (
+          <button
+            key={room.id}
+            type="button"
+            data-team={room.team ?? undefined}
+            aria-pressed={room === openRoom}
+            onClick={() => onPlace(room.id)}
+          >
+            {room.name}
+          </button>
+        ))}
+        <button type="button" aria-pressed={isFinding} onClick={() => onPlace(FIND_ROOM)}>
+          + Room
+        </button>
+      </div>
+
+      {isFinding ? (
+        <FindRoom rooms={rooms} failed={failed} onRetry={retry} onEnter={enter} />
+      ) : isWaiting ? (
+        failed ? (
+          <LoadProblem what="your room" onRetry={retry} />
+        ) : (
+          <p role="status" className="quiet">Loading your room…</p>
+        )
+      ) : openRoom ? (
+        <>
+          <RoomBar key={openRoom.id} room={openRoom} onLeave={() => leave(openRoom)} />
+          <Conversation
+            key={`${userId} ${openRoom.id}`}
+            path={`/api/rooms/${openRoom.id}/chat`}
+            roomId={openRoom.id}
+            label={openRoom.name}
+            live={live}
+            onRemoved={handleRemoved}
+          />
+        </>
+      ) : (
+        <Conversation
+          key={EVERYONE}
+          path={`/api/matches/${matchId}/chat`}
+          roomId={null}
+          label="Fan chat"
+          live={live}
+        />
+      )}
     </div>
   );
 }

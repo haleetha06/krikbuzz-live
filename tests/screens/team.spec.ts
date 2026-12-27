@@ -78,7 +78,7 @@ test('a lost wicket gets kind words, seen and read out', async ({ page }) => {
   await expect(page.locator('.confetti')).toHaveCount(0);
 });
 
-for (const [team, title] of [['Harbour Kites', 'We won!'], ['Banyan Tigers', 'Not our day']]) {
+for (const [team, title] of [['Harbour Kites', 'Hurray!'], ['Banyan Tigers', 'Not our day']]) {
   test(`the end of a match for ${team}, with the next match still in view`, async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await cheerFor(page, team);
@@ -99,6 +99,98 @@ for (const [team, title] of [['Harbour Kites', 'We won!'], ['Banyan Tigers', 'No
     await expect(card).toBeHidden();
   });
 }
+
+test('a win gives the fan a picture to share or save, below the score', async ({ page }) => {
+  await cheerFor(page, 'Harbour Kites');
+  // Stands in for the phone's share menu, which a test cannot open.
+  await page.addInitScript(() => {
+    navigator.canShare = () => true;
+    navigator.share = async ({ files, text }: ShareData) => {
+      const { width, height } = await createImageBitmap(files![0]);
+      Object.assign(window, { shared: { name: files![0].name, width, height, text } });
+    };
+  });
+  const { send } = await openAt(page, balls, before(lastBall));
+  await page.getByRole('tab', { name: 'Chat' }).click();
+  send(lastBall);
+  await page.getByRole('button', { name: 'See it' }).click();
+
+  const card = page.getByRole('region', { name: 'Match result' });
+  await card.getByRole('button', { name: 'Share', exact: true }).click();
+  await expect.poll(() => page.evaluate(() => (window as { shared?: unknown }).shared)).toEqual({
+    name: 'harbour-kites-won.jpg', width: 1080, height: 1350,
+    text: expect.stringContaining('Hurray! Harbour Kites won by 6 runs'),
+  });
+  const download = page.waitForEvent('download');
+  await card.getByRole('link', { name: 'Save' }).click();
+  expect((await download).suggestedFilename()).toBe('harbour-kites-won.jpg');
+
+  await card.getByRole('button', { name: 'Make the win card bigger' }).click();
+  await expect(card).toContainText('Banyan Tigers 146/');
+  const { violations } = await new AxeBuilder({ page }).analyze();
+  expect(violations.map(({ id, nodes }) => [id, nodes[0].html])).toEqual([]);
+
+  // The next match goes on in full view, above the picture.
+  send(balls[lastBall.seq]);
+  await expect(page.locator('.overs')).toContainText('0.1');
+  const scoreEnd = await page.locator('.board').evaluate((board) => board.getBoundingClientRect().bottom);
+  const cardStart = await card.evaluate((element) => element.getBoundingClientRect().top);
+  expect(cardStart).toBeGreaterThanOrEqual(scoreEnd);
+});
+
+test('a closed win card stays closed, and so does its message', async ({ page }) => {
+  await cheerFor(page, 'Harbour Kites');
+  const { send } = await openAt(page, balls, before(lastBall));
+  const message = page.getByText('Hurray! Your win card is ready');
+  await page.getByRole('tab', { name: 'Chat' }).click();
+  send(lastBall);
+  await page.getByRole('button', { name: 'See it' }).click();
+  const card = page.getByRole('region', { name: 'Match result' });
+  await card.getByRole('button', { name: 'Close the result' }).click();
+  await expect(message).toHaveCount(0);
+
+  await page.getByRole('tab', { name: 'Chat' }).click();
+  send(balls[lastBall.seq]);
+  await expect(page.locator('.overs')).toContainText('0.1');
+  await page.waitForTimeout(300); // Long enough for a message to appear if one was coming.
+  expect(await message.count()).toBe(0); // Not toHaveCount, which would wait for it to go away.
+  await page.getByRole('tab', { name: 'Live' }).click();
+  await expect(card).toBeHidden();
+});
+
+test.describe('on an iPhone', () => {
+  test.use({
+    userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.5 Mobile/15E148 Safari/604.1',
+  });
+
+  test('Save shows the picture big, with how to put it in the photos', async ({ page }) => {
+    await cheerFor(page, 'Harbour Kites');
+    const { send } = await openAt(page, balls, before(lastBall));
+    send(lastBall);
+    const card = page.getByRole('region', { name: 'Match result' });
+    await card.getByRole('link', { name: 'Save' }).click();
+    await expect(card.getByText('Press and hold the picture to save it to your photos.')).toBeVisible();
+    await expect(card.getByRole('button', { name: 'Make the win card smaller' })).toBeVisible();
+
+    // A second tap still downloads it, for a fan who prefers a file.
+    const download = page.waitForEvent('download');
+    await card.getByRole('link', { name: 'Save' }).click();
+    expect((await download).suggestedFilename()).toBe('harbour-kites-won.jpg');
+  });
+});
+
+test('without a share menu, a win can still be saved', async ({ page }) => {
+  await cheerFor(page, 'Harbour Kites');
+  await page.addInitScript(() => {
+    navigator.canShare = () => false;
+  });
+  const { send } = await openAt(page, balls, before(lastBall));
+  send(lastBall);
+  const card = page.getByRole('region', { name: 'Match result' });
+  await expect(card.getByRole('link', { name: 'Save' })).toBeVisible();
+  await expect(card.getByRole('button', { name: 'Share', exact: true })).toBeHidden();
+  await expect(card.getByText('Press and hold')).toHaveCount(0);
+});
 
 test('a right pick shows the points and the streak, and a wrong one the next chance', async ({ page }) => {
   const pick = (over: number, points: number | null): Prediction => ({
@@ -134,4 +226,7 @@ test('a right pick shows the points and the streak, and a wrong one the next cha
   await expect(page.getByText('Next chance: over 5.')).toBeVisible();
   await page.getByRole('button', { name: 'Pick', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'How many runs in over 5?' })).toBeVisible();
+  // The tab stays open when the message has gone.
+  await expect(page.locator('[data-sonner-toast]').filter({ hasText: 'Next chance' })).toHaveCount(0);
+  await expect(page.getByRole('tab', { name: 'Predict' })).toHaveAttribute('aria-selected', 'true');
 });

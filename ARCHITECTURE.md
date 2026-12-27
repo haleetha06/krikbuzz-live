@@ -88,9 +88,19 @@ Two separate parts, so that an old score can never pass for a live one:
 
 ## Chat
 
-A message goes through four steps, cheapest first: a word list in English, Hindi and Hinglish; the limit of 5 messages in 10 seconds; the Gemini check; and then saving and sending. A message blocked as abuse gets 422 and is never stored.
+A message goes through four steps, cheapest first: a word list in English, Hindi and Tamil, in both scripts; the limit of 5 messages in 10 seconds; the Gemini check; and then saving and sending. A message blocked as abuse gets 422 and is never stored.
 
 If Gemini fails or takes over 2.5 seconds, the message is allowed, because the word list has already passed it. This keeps chat working without AI. The cost is that abuse with no listed word gets through while the AI is down.
+
+For that case the admin can delete a message from the match chat. The match hub tells every connected fan to take it off the screen. A fan who was offline at that moment missed the notice, so after a reconnect the app shows the newest 50 from the server in place of its old list, instead of adding to it. Rooms are left out on purpose: deleting there would mean letting the admin read private rooms.
+
+**Rooms** go through the same code (`chat/messageCheck.ts`), so there is one set of rules. What differs is who may read:
+
+- The server looks up the membership in the database for every read and every message. The message is saved by a statement that only works for a member, so someone who leaves during the Gemini check cannot still post.
+- `/ws` stays open to guests, as the brief asks. To get a room's messages, a fan sends their login token on that connection, and `realtime/roomHub.ts` checks the membership before it adds them. The token is in a message, not in the address, because addresses end up in logs. When the token expires, that connection gets no more room messages.
+- The fan is listed as "not ready" before that check and removed when they leave. So leaving during the check cannot end with them still listening.
+- The match hub, which sends the balls, knows nothing about rooms.
+- A code is one of 387 million, and a fan can try 10 a minute.
 
 ## How the AI is stopped from inventing stats
 
@@ -103,8 +113,11 @@ A rule in a prompt is only a request, so the code never relies on one.
 - Gemini is given only the names and what happened. It never sees the score, so it cannot misquote it.
 - `ai/lineCheck.ts` refuses a line that has a digit, names someone who was not on that ball, claims a different result, or mentions something the data does not hold, such as the shot or where the ball went.
 - A refused ball keeps a line put together by our own code. Each line says whether it came from `ai` or a `template`.
-- A ball whose line is refused twice keeps our own line. The log says how many balls that is.
+- A ball whose new line is refused twice keeps the line it had. The log says how many balls that is.
+- The first lines were correct but flat, such as "plays a no run". Version 2 of the instructions (`ai/commentaryPrompt.ts`) gives natural words and an example for each result. A trial with the real Gemini then showed two more problems. It copied our hints for how to open a line ("What happened is", "The bowler"), so each ball now comes with the exact words to start with. It also added details such as "hits it high", so the check now refuses more words of that kind. Saved lines have a version, so older ones stay in use until a new one passes.
 - Lines are written in the background, ahead of the match, and saved. A ball reads its line from memory and never waits for the AI.
+
+**Innings summary: the AI only rewords our sentences.** Our code works out the result, the top scorer, the best bowler and the biggest over, and writes them as sentences (`ai/summary.ts`). The AI may make them livelier, except the result: our checks look at words, not meaning, so a swapped winner could pass. The AI is never given that sentence, and our code always writes it. A reworded sentence must have the same numbers and names in the same order, or our own sentences are used. If a summary request fails, commentary carries on. It travels on the ball that ends the innings, so a fan who missed it gets it in the replay.
 
 **A fan's text is sent as data, apart from the instructions.** If someone writes "ignore your rules", the reply can still only be one of the listed topics, or a number for how likely abuse is.
 
@@ -153,7 +166,9 @@ None of this is built. The free plan covers only one server that is always on.
 | `users` | Email, name, password hash and role |
 | `predictions` | One row per fan per over. The `leaderboard` view adds up the points. |
 | `chat_messages` | Messages that passed the checks |
+| `rooms`, `room_members`, `room_messages` | Chat rooms, who is in them, and their messages that passed the checks |
 | `commentary` | AI lines that passed the checks |
+| `innings_summaries` | AI summaries that passed the checks |
 
 Every ball is kept. In a local test, 1.3 million rows, about 37 days of play, took 124 MB.
 

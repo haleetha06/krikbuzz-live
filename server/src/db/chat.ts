@@ -31,6 +31,15 @@ export class ChatStore {
     return toMessage(rows[0]);
   }
 
+  /** Deletes one message for good. Returns false if the match has no such message. */
+  async delete(matchId: string, id: number): Promise<boolean> {
+    const { rowCount } = await this.pool.query(
+      'DELETE FROM chat_messages WHERE match_id = $1 AND id = $2',
+      [matchId, id],
+    );
+    return rowCount === 1;
+  }
+
   /** The newest messages of a match, oldest first. */
   async newest(matchId: string, limit: number): Promise<ChatMessage[]> {
     const { rows } = await this.pool.query<ChatRow>(

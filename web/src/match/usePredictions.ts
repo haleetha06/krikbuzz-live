@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Prediction, PredictionResponse, PredictionsResponse } from '../../../shared/api.ts';
 import type { Bucket } from '../../../shared/predictions.ts';
 import { useSession } from '../account/session.tsx';
+import { afterAd } from '../ad/afterAd.ts';
 import { errorText } from '../api.ts';
 import { announcePick } from './announcePick.tsx';
 import type { LiveMatch } from './useMatch.ts';
@@ -29,11 +30,14 @@ export function usePredictions(matchId: string, live: LiveMatch, onPickAgain: ((
 
   const load = useCallback(async () => {
     const answer = await callAsFan<PredictionsResponse>(path);
-    const { predictions: shown, lastBall: newestBall, onPickAgain } = latest.current;
+    const shown = latest.current.predictions;
     for (const now of answer.predictions) {
       const before = shown.find((old) => isSameOver(old, now));
       if (before?.status !== 'pending' || now.status !== 'scored') continue;
-      announcePick(now, { predictions: answer.predictions, newestBall, onPickAgain });
+      afterAd(() => {
+        const { lastBall: newestBall, onPickAgain } = latest.current;
+        announcePick(now, { predictions: answer.predictions, newestBall, onPickAgain });
+      });
     }
     setPredictions(answer.predictions);
   }, [callAsFan, path]);

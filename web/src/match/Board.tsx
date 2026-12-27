@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { BallMessage } from '../../../shared/messages.ts';
+import { ErrorBoundary } from '../ErrorBoundary.tsx';
 import { Confetti } from '../team/Confetti.tsx';
 import type { Reaction } from '../team/mood.ts';
 import { BallMarker } from './BallMarker.tsx';
@@ -41,7 +42,8 @@ export function Board({ ball, balls, isLost, isSaved, reaction }: Props) {
       {ball && <p className="sr-only">{scoreSentence(ball)}</p>}
 
       <div className="score" aria-hidden="true">
-        {ball && <BallScene ball={ball} />}
+        {/* The score stays even if one of the drawings around it breaks. */}
+        <ErrorBoundary fallback={null}>{ball && <BallScene ball={ball} />}</ErrorBoundary>
         <p className="team">{ball?.battingTeam ?? 'Loading the match…'}</p>
         {/* A new key plays the pop again, even for two boundaries in a row. */}
         <p key={moment ? ball?.seq : 'still'} className="total">
@@ -85,7 +87,9 @@ export function Board({ ball, balls, isLost, isSaved, reaction }: Props) {
         )}
       </div>
 
-      <BoundaryBoard ball={ball} innings={innings ?? []} reaction={reaction} />
+      <ErrorBoundary fallback={null}>
+        <BoundaryBoard ball={ball} innings={innings ?? []} reaction={reaction} />
+      </ErrorBoundary>
     </section>
   );
 }
@@ -148,7 +152,7 @@ function OfflineNotice({ ball }: { ball: BallMessage }) {
 }
 
 /** Takes the place of the run rate, so the fan knows the score may be old. */
-function LostNotice() {
+export function LostNotice() {
   const [seconds, setSeconds] = useState(0);
   useEffect(() => {
     const since = Date.now();
