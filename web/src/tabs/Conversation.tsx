@@ -121,7 +121,8 @@ export function Conversation({ path, roomId, label, live, onRemoved }: Props) {
   }, [messages, sending, isAsking]);
 
   // "Please log in" is out of date once the fan has.
-  useEffect(() => setProblem(''), [user]);
+  // Also clears "No connection" once the live feed is back.
+  useEffect(() => setProblem(''), [user, liveCount]);
 
   function noteScroll() {
     const { scrollTop, scrollHeight, clientHeight } = list.current!;

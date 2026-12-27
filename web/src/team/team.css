@@ -87,7 +87,8 @@ header .team-chip + button {
 
 .team-buttons {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  /* Two side by side, or one above the other when big text would not fit. */
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr));
   gap: 0.5rem;
 }
 

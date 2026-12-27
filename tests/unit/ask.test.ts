@@ -80,6 +80,9 @@ describe('answers from the stored balls, with no AI', () => {
     ['How did Megham get out?', 'run out by Neel Samudra'],
     ['How many wickets have Monsoon XI lost?', '1 wicket for Monsoon XI: Arun Megham (0)'],
     ['Who won?', 'The match is not over yet'],
+    ['How many runs in the last 2 overs of the first innings?', 'In the last 2 overs of the Monsoon XI innings (overs 1 to 2): 22 runs and 1 wicket.'],
+    ['How many wickets fell in the last five overs?', 'Only 1 over of the Harbour Kites innings (over 1, the last one still going) so far: 6 runs and 1 wicket.'],
+    ['runs in the past 1 overs for Monsoon', 'In the last 1 over of the Monsoon XI innings (over 2): 10 runs and 0 wickets.'],
   ])('%s', async (question, expected) => {
     expect(await ask(question)).toContain(expected);
   });
@@ -122,6 +125,12 @@ describe('with AI', () => {
     gemini.choose = vi.fn(choose);
     return gemini;
   }
+
+  it('never lets the AI answer "the last 5 overs" for the whole match', async () => {
+    const gemini = geminiThat(async () => 'wickets');
+    const answer = await ask('How many wickets fell in the last 5 overs?', both, new MatchQuestions(gemini));
+    expect(answer).toContain('Only 1 over of the Harbour Kites innings');
+  });
 
   it('understands other wordings, and the numbers still come from the code', async () => {
     const gemini = geminiThat(async () => 'top_scorer');

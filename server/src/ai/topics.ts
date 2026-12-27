@@ -6,7 +6,7 @@ import { BALLS_PER_OVER, formatOvers, runRate } from '../engine/score.ts';
 import {
   battingFigures, bowlingFigures, highest, oversOf, runsIn, type Batting, type Bowling,
 } from './figures.ts';
-import { inningsIn, overIn, playersIn, teamIn } from './question.ts';
+import { inningsIn, overIn, playersIn, recentOversIn, teamIn } from './question.ts';
 import { templateLine } from './templates.ts';
 
 export interface Answer {
@@ -47,6 +47,11 @@ export const TOPICS = {
     when: 'The most recent wicket: who got out last, and how.',
     keywords: /\b(last|latest|recent) (wicket|dismissal|batter out|man out)\b|\b(out|dismissed) (last|most recently)\b|\b(last|just) (got |to get )?out\b/i,
     answer: lastWicket,
+  },
+  recent_overs: {
+    when: 'Runs and wickets over the last few overs, such as the last 5 overs.',
+    keywords: /\b(last|past|previous|latest|final) (\d{1,2}|[a-z]+) overs\b/i,
+    answer: recentOvers,
   },
   best_over: {
     when: 'Which over had the most runs, or was the most expensive.',
@@ -243,6 +248,28 @@ function oneOver(question: string, all: Delivery[]): Answer {
 
   if (!over) return notFound('That over has not been bowled in this innings.');
   return found(`In ${overLine(over)}${isRunning(over) ? ' so far' : ''}.`);
+}
+
+function recentOvers(question: string, all: Delivery[]): Answer {
+  const asked = recentOversIn(question);
+  if (asked === undefined) return notFound('How many overs do you mean? Ask, for example, "How many runs in the last 5 overs?"');
+  const innings = inningsIn(question);
+  const team = teamIn(question, all);
+  const balls = innings || team ? scopeOf(question, all, 'battingTeam').balls : inInnings(all, last(all).innings);
+  if (balls.length === 0) return notFound('That innings has not started yet.');
+  const overs = oversOf(balls).slice(-asked);
+  const recent = overs.flat();
+  const wicketsIn = recent.filter((ball) => ball.isWicket).length;
+  const lastBall = last(recent);
+  const isRunning = lastBall === last(all) && !(lastBall.isLegal && lastBall.ball === BALLS_PER_OVER) && !chaseOf(all)?.isOver;
+  const first = overs[0][0].over;
+  const range = first === lastBall.over ? `over ${first}` : `overs ${first} to ${lastBall.over}`;
+  const where = `${lastBall.battingTeam} innings (${range}${isRunning ? ', the last one still going' : ''})`;
+  const figures = `${count(runsIn(recent), 'run')} and ${count(wicketsIn, 'wicket')}`;
+  if (overs.length < asked) {
+    return found(`Only ${count(overs.length, 'over')} of the ${where} so far: ${figures}.`);
+  }
+  return found(`In the last ${count(overs.length, 'over')} of the ${where}: ${figures}.`);
 }
 
 function topScorer(question: string, all: Delivery[]): Answer {

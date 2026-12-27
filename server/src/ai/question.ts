@@ -37,3 +37,13 @@ export function overIn(question: string): number | 'last' | 'current' | undefine
   if (['this', 'current'].includes(word)) return 'current';
   if (ORDINALS.includes(word)) return ORDINALS.indexOf(word) + 1;
 }
+
+const NUMBER_WORDS = 'one two three four five six seven eight nine ten'.split(' ');
+
+/** "last 5 overs", "past three overs" or "the previous 2 overs": how many recent overs, if any. */
+export function recentOversIn(question: string): number | undefined {
+  const word = question.toLowerCase().match(/\b(?:last|past|previous|latest|final) (\d{1,2}|[a-z]+) overs\b/)?.[1];
+  if (word === undefined) return undefined;
+  const number = /^\d+$/.test(word) ? Number(word) : NUMBER_WORDS.indexOf(word) + 1;
+  return number > 0 ? number : undefined;
+}

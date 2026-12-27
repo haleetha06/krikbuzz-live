@@ -9,9 +9,11 @@ import { isSameOver, type Predictions } from '../match/usePredictions.ts';
 interface Props extends Predictions {
   lastBall: BallMessage;
   balls: BallMessage[];
+  /** The live feed has dropped, so the over shown may already have started. */
+  isLost: boolean;
 }
 
-export default function PredictTab({ lastBall, balls, predictions, problem, pick }: Props) {
+export default function PredictTab({ lastBall, balls, isLost, predictions, problem, pick }: Props) {
   const { user, askToLogIn } = useSession();
   const next = nextOver(lastBall);
   const target = next && { run: lastBall.run, ...next };
@@ -21,15 +23,18 @@ export default function PredictTab({ lastBall, balls, predictions, problem, pick
     <div className="predict">
       {target ? (
         <>
-          <h2>How many runs in over {target.over}?</h2>
-          <p>{closingText(lastBall)}</p>
+          <h2>
+            How many runs in over {target.over}
+            {target.innings !== lastBall.innings && ` of the ${target.innings === 1 ? '1st' : '2nd'} innings`}?
+          </h2>
+          <p>{isLost ? 'Waiting for the live score, so this may already be closed.' : closingText(lastBall)}</p>
           <div className="buckets">
             {BUCKETS.map((bucket) => (
               <button
                 key={bucket}
                 type="button"
                 aria-pressed={picked?.bucket === bucket}
-                disabled={Boolean(picked)}
+                disabled={Boolean(picked) || isLost}
                 onClick={() => (user ? pick(target, bucket) : askToLogIn())}
               >
                 <b>{bucket.replace('-', '–')}</b> runs
@@ -44,6 +49,10 @@ export default function PredictTab({ lastBall, balls, predictions, problem, pick
         </>
       )}
 
+      {/* Always on the page, so a screen reader says the pick as soon as it is made. */}
+      <p className="sr-only" role="status">
+        {picked && `Locked in: ${picked.bucket.replace('-', ' to ')} runs for over ${picked.over}.`}
+      </p>
       <p role="alert" className="problem">{problem}</p>
       {!user && (
         <p>

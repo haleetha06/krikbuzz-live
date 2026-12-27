@@ -1,5 +1,5 @@
 import * as Tabs from '@radix-ui/react-tabs';
-import { lazy, Suspense, useCallback, useEffect, useMemo, useState, type FocusEvent } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type FocusEvent } from 'react';
 import { toast, Toaster } from 'sonner';
 import { useSession } from '../account/session.tsx';
 import { ErrorBoundary, PartProblem } from '../ErrorBoundary.tsx';
@@ -66,6 +66,8 @@ export function MatchScreen({ matchId }: { matchId: string }) {
   );
   const sound = useSound(lastBall, reaction);
   const spoken = useAlerts(lastBall, reaction);
+  const isLost = liveCount > 0 && !isLive;
+  const note = useScreenReaderNote(user?.name, isLost);
   const ended = balls && !isSaved ? resultToShow(balls, choice) : null;
   const result = ended?.last.run === closedResult ? null : ended;
   // On a laptop the feed is always on the left, so it needs no tab.
@@ -130,8 +132,9 @@ export function MatchScreen({ matchId }: { matchId: string }) {
       </header>
 
       <main>
-        <Board ball={lastBall} balls={balls} isLost={liveCount > 0 && !isLive} isSaved={isSaved} reaction={reaction} />
+        <Board ball={lastBall} balls={balls} isLost={isLost} isSaved={isSaved} reaction={reaction} />
         <p className="sr-only" aria-live="polite">{spoken}</p>
+        <p className="sr-only" role="status">{note}</p>
         {isWide && <div className="feed-column" tabIndex={0}>{feed}</div>}
         <Tabs.Content className="panel" value={tab}>
           {/* The key gives the next tab a fresh start after one breaks. */}
@@ -142,7 +145,7 @@ export function MatchScreen({ matchId }: { matchId: string }) {
                 (isSaved ? (
                   <p className="quiet">You can predict again when you are back online.</p>
                 ) : lastBall ? (
-                  <PredictTab lastBall={lastBall} balls={balls ?? []} {...predictions} />
+                  <PredictTab lastBall={lastBall} balls={balls ?? []} isLost={isLost} {...predictions} />
                 ) : (
                   <p className="quiet">Predictions open when the match has loaded.</p>
                 ))}
@@ -167,7 +170,7 @@ export function MatchScreen({ matchId }: { matchId: string }) {
           <AdBreak
             ball={lastBall}
             balls={balls}
-            isLost={liveCount > 0 && !isLive}
+            isLost={isLost}
             reaction={reaction}
             spoken={spoken}
             onClose={ad.stop}
@@ -176,4 +179,21 @@ export function MatchScreen({ matchId }: { matchId: string }) {
       )}
     </Tabs.Root>
   );
+}
+
+/**
+ * What a screen reader should say when the fan logs in, or the live feed drops and comes back.
+ * The board shows these, but a message that appears with its own new element is often not read.
+ */
+function useScreenReaderNote(name: string | undefined, isLost: boolean): string {
+  const [note, setNote] = useState('');
+  const before = useRef({ name, isLost });
+  useEffect(() => {
+    const was = before.current;
+    before.current = { name, isLost };
+    if (name && name !== was.name) setNote(`Logged in as ${name}.`);
+    else if (isLost && !was.isLost) setNote('Connection lost. The score may be old. Reconnecting.');
+    else if (!isLost && was.isLost) setNote('Back live.');
+  }, [name, isLost]);
+  return note;
 }
