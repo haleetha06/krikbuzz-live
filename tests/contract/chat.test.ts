@@ -173,12 +173,24 @@ describe('deleting a message', () => {
     }
   });
 
-  it('is refused for guests and fans, even for their own message', async () => {
-    const token = await newToken();
-    const { id } = (await say('my own message', token)).body.message;
+  it('is refused for guests, and for a fan who did not write it', async () => {
+    const { id } = (await say('my own message', await newToken())).body.message;
     expect((await remove(id)).status).toBe(401);
-    expect((await remove(id, token)).status).toBe(403);
+    expect((await remove(id, await newToken())).status).toBe(403);
     expect((await history()).map((message) => message.id)).toContain(id);
+  });
+
+  it('works for the fan who wrote it, and reaches the others within a second', async () => {
+    const token = await newToken();
+    const { id } = (await say('typed too fast', token)).body.message;
+    const other = new Fan(server.port, 'matchId=demo&since=0');
+    await vi.waitUntil(() => other.balls.length > 0);
+    expect(await remove(id, token)).toMatchObject({ status: 200, body: { deleted: id } });
+    await vi.waitUntil(() => other.deletedChat.length > 0, 1_000);
+    other.leave();
+    expect(other.deletedChat).toEqual([id]);
+    expect((await history()).map((message) => message.id)).not.toContain(id);
+    expect((await remove(id, token)).status).toBe(404);
   });
 });
 

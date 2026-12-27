@@ -2,6 +2,7 @@
 import { Router } from 'express';
 import { z } from 'zod';
 import type {
+  ChatDeletedResponse,
   RoomChatResponse,
   RoomHistoryResponse,
   RoomResponse,
@@ -17,6 +18,7 @@ import { HttpError } from '../httpError.ts';
 import type { RoomHub } from '../realtime/roomHub.ts';
 import { TEAMS } from '../sim/teams.ts';
 import { validate } from '../validate.ts';
+import { messageParams } from './chat.ts';
 
 const HISTORY = 50;
 /** Keeps the list of rooms short enough to use on a phone. */
@@ -76,9 +78,10 @@ export function roomRoutes({ rooms, roomHub, check }: RoomRoutesOptions): Router
 
   router.post('/:id/leave', async (req, res) => {
     const roomId = readRoomId(req.params.id);
-    const { id } = currentUser(res);
-    await rooms.leave(roomId, id);
-    roomHub.remove(roomId, id);
+    const user = currentUser(res);
+    const left = await rooms.leave(roomId, user);
+    roomHub.remove(roomId, user.id);
+    if (left) roomHub.send({ type: 'room-chat', message: left.note, members: left.members });
     res.json({ left: true });
   });
 
@@ -96,9 +99,22 @@ export function roomRoutes({ rooms, roomHub, check }: RoomRoutesOptions): Router
     // Checks again while saving, because the fan may have left during the AI check.
     const message = await rooms.addMessage(roomId, user, text);
     if (!message) throw new HttpError(403, NOT_A_MEMBER);
-    roomHub.send(message);
+    roomHub.send({ type: 'room-chat', message });
     const body: RoomChatResponse = { message };
     res.status(201).json(body);
+  });
+
+  // Only the writer. Rooms are private, so the admin has no way in here.
+  router.delete('/:id/chat/:messageId', async (req, res) => {
+    const { id } = currentUser(res);
+    const roomId = await requireMember(req.params.id, id);
+    const { messageId } = validate(messageParams, req.params);
+    if (!(await rooms.deleteMessage(roomId, id, messageId))) {
+      throw new HttpError(404, 'You have no such message in this room');
+    }
+    roomHub.send({ type: 'room-chat-deleted', roomId, id: messageId });
+    const body: ChatDeletedResponse = { deleted: messageId };
+    res.json(body);
   });
 
   async function requireMember(id: string, userId: string): Promise<string> {

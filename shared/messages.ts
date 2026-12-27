@@ -102,7 +102,10 @@ export interface ChatEvent {
   message: ChatMessage;
 }
 
-/** An admin removed a message from the match chat. Sent to every connected fan, to take it off the screen. */
+/**
+ * Its writer or an admin deleted a message from the match chat. Sent to every connected fan, to
+ * take it off the screen.
+ */
 export interface ChatDeletedEvent {
   type: 'chat-deleted';
   matchId: string;
@@ -113,12 +116,24 @@ export interface ChatDeletedEvent {
 /** One message in a chat room. It passed the same moderation as the public chat. */
 export interface RoomMessage extends Omit<ChatMessage, 'matchId'> {
   roomId: string;
+  /** Set when this is not something a fan wrote, but the note that they left. `text` says so too. */
+  kind?: 'left';
 }
 
 /** Sent only to members who have that room open. */
 export interface RoomChatEvent {
   type: 'room-chat';
   message: RoomMessage;
+  /** How many members are still there. Only sent when someone leaves. */
+  members?: number;
+}
+
+/** A fan deleted their own message. Sent only to members who have that room open. */
+export interface RoomChatDeletedEvent {
+  type: 'room-chat-deleted';
+  roomId: string;
+  /** The id of the message. */
+  id: number;
 }
 
 /** The answer to "watch-room". From now on this connection gets the room's new messages. */
@@ -153,5 +168,6 @@ export type ServerMessage =
   | ChatEvent
   | ChatDeletedEvent
   | RoomChatEvent
+  | RoomChatDeletedEvent
   | RoomReadyEvent
   | LeaderboardMessage;

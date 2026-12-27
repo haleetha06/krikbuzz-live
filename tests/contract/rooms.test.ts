@@ -13,9 +13,9 @@ const pool = createPool();
 const yesNo = vi.fn<Gemini['yesNo']>();
 let server: RunningServer;
 
-async function request(path: string, token?: string, body?: unknown) {
+async function request(path: string, token?: string, body?: unknown, method?: 'DELETE') {
   const response = await fetch(`http://localhost:${server.port}/api${path}`, {
-    method: body === undefined ? 'GET' : 'POST',
+    method: method ?? (body === undefined ? 'GET' : 'POST'),
     headers: {
       'Content-Type': 'application/json',
       ...(token && { Authorization: `Bearer ${token}` }),
@@ -238,8 +238,81 @@ describe('only members', () => {
     await request(`/rooms/${room.id}/leave`, asha, {});
     answer(0);
     expect((await waiting).status).toBe(403);
-    const { rows } = await pool.query('SELECT 1 FROM room_messages WHERE room_id = $1', [room.id]);
+    const { rows } = await pool.query(`SELECT 1 FROM room_messages WHERE room_id = $1 AND kind = 'message'`, [room.id]);
     expect(rows).toEqual([]);
+  });
+});
+
+describe('when a fan leaves', () => {
+  it('the others are told at once, once, and still see it later', async () => {
+    const [asha, ravi] = await Promise.all([newToken(), newToken('Ravi')]);
+    const room = await newRoom(asha);
+    await join(ravi, { code: room.code });
+    const watching = await watch(room, asha);
+    await vi.waitUntil(() => watching.openRooms.length > 0);
+
+    const leave = () => request(`/rooms/${room.id}/leave`, ravi, {});
+    await leave();
+    await vi.waitUntil(() => watching.roomChat.length > 0, 1_000);
+    expect((await leave()).body).toEqual({ left: true }); // Again, for example from another tab.
+    await settled(watching);
+    watching.leave();
+    const [note] = watching.roomChat;
+    expect(note).toMatchObject({ kind: 'left', text: 'left the room', user: { name: 'Ravi' } });
+    expect(watching.membersLeft).toEqual([1]);
+    expect((await history(room, asha)).body.messages).toEqual([note]);
+  });
+
+  it('a stranger who "leaves" makes no note', async () => {
+    const [asha, stranger] = await Promise.all([newToken(), newToken()]);
+    const room = await newRoom(asha);
+    await request(`/rooms/${room.id}/leave`, stranger, {});
+    expect((await history(room, asha)).body.messages).toEqual([]);
+  });
+});
+
+describe('deleting a message in a room', () => {
+  const remove = (room: Room, id: unknown, token?: string) =>
+    request(`/rooms/${room.id}/chat/${id}`, token, undefined, 'DELETE');
+
+  it('works for the fan who wrote it, and takes it off the screens of the members', async () => {
+    const [asha, ravi] = await Promise.all([newToken(), newToken('Ravi')]);
+    const room = await newRoom(asha);
+    await join(ravi, { code: room.code });
+    const { message } = (await say(room, asha, 'wrong room, sorry')).body;
+    const watching = await watch(room, ravi);
+    await vi.waitUntil(() => watching.openRooms.length > 0);
+    expect(await remove(room, message.id, asha)).toEqual({ status: 200, body: { deleted: message.id } });
+    await vi.waitUntil(() => watching.deletedRoomChat.length > 0, 1_000);
+    watching.leave();
+    expect(watching.deletedRoomChat).toEqual([message.id]);
+    expect(watching.deletedChat).toEqual([]);
+    expect((await history(room, ravi)).body.messages).toEqual([]);
+    expect((await remove(room, message.id, asha)).status).toBe(404);
+  });
+
+  it('is refused for anyone else, the admin too, and for the note that a fan left', async () => {
+    const [asha, ravi, stranger] = await Promise.all([newToken(), newToken('Ravi'), newToken()]);
+    const account = { email: `${randomUUID()}@example.com`, password: 'cover-drive-4', name: 'Admin' };
+    const { token: admin, user } = (await request('/auth/signup', undefined, account)).body;
+    await pool.query(`UPDATE users SET role = 'admin' WHERE id = $1`, [user.id]);
+    const room = await newRoom(asha);
+    await join(ravi, { code: room.code });
+    const { id } = (await say(room, asha, 'stays here')).body.message;
+    expect((await remove(room, id)).status).toBe(401);
+    for (const token of [stranger, admin]) expect((await remove(room, id, token)).status).toBe(403);
+    expect((await remove(room, id, ravi)).status).toBe(404);
+    expect((await remove(room, 'abc', asha)).status).toBe(400);
+
+    // Not from another room of the same fan either.
+    expect((await remove(await newRoom(asha, 'Other'), id, asha)).status).toBe(404);
+
+    await request(`/rooms/${room.id}/leave`, ravi, {});
+    await join(ravi, { code: room.code });
+    const note = (await history(room, ravi)).body.messages.at(-1);
+    expect(note.kind).toBe('left');
+    expect((await remove(room, note.id, ravi)).status).toBe(404);
+    expect((await history(room, asha)).body.messages).toHaveLength(2);
   });
 });
 

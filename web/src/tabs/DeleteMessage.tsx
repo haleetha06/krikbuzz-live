@@ -1,16 +1,16 @@
 import { useState } from 'react';
 
 interface Props {
-  /** Who wrote the message. */
-  name: string;
+  /** What a screen reader calls the button. */
+  label: string;
   isAsking: boolean;
   onAsk(): void;
   onKeep(): void;
   onDelete(): Promise<void>;
 }
 
-/** Under each message, for the admin only. It asks first, because a deleted message is gone for good. */
-export function DeleteMessage({ name, isAsking, onAsk, onKeep, onDelete }: Props) {
+/** Under a fan's own messages, and under every message for the admin. It asks first, because a deleted message is gone for good. */
+export function DeleteMessage({ label, isAsking, onAsk, onKeep, onDelete }: Props) {
   const [isDeleting, setIsDeleting] = useState(false);
 
   async function confirm() {
@@ -21,7 +21,7 @@ export function DeleteMessage({ name, isAsking, onAsk, onKeep, onDelete }: Props
 
   if (!isAsking) {
     return (
-      <button type="button" className="delete" aria-label={`Delete message from ${name}`} onClick={onAsk}>
+      <button type="button" className="delete" aria-label={label} onClick={onAsk}>
         Delete
       </button>
     );

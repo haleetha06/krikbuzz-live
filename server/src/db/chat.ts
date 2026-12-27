@@ -31,6 +31,15 @@ export class ChatStore {
     return toMessage(rows[0]);
   }
 
+  /** The id of the fan who wrote a message, or null if the match has no such message. */
+  async writerOf(matchId: string, id: number): Promise<string | null> {
+    const { rows } = await this.pool.query<{ user_id: string }>(
+      'SELECT user_id FROM chat_messages WHERE match_id = $1 AND id = $2',
+      [matchId, id],
+    );
+    return rows[0]?.user_id ?? null;
+  }
+
   /** Deletes one message for good. Returns false if the match has no such message. */
   async delete(matchId: string, id: number): Promise<boolean> {
     const { rowCount } = await this.pool.query(

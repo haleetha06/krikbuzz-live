@@ -55,7 +55,10 @@ test('the admin deletes a message, and it leaves every screen', async ({ browser
   await say(fan, bad);
   await say(fan, good);
   for (const page of [admin, mona]) await expect(page.getByText(good)).toBeVisible();
-  await expect(fan.getByRole('button', { name: /^Delete message/ })).toHaveCount(0);
+  // Only the writer and the admin are offered it.
+  const ofFan = (page: Page) => page.getByRole('listitem').filter({ hasText: bad }).getByRole('button');
+  await expect(ofFan(fan)).toHaveAccessibleName('Delete my message');
+  await expect(ofFan(mona)).toHaveCount(0);
 
   isOffline = true;
   await connections[0].close();

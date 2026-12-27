@@ -1,6 +1,6 @@
 // Sends a room's messages to the members who have it open, and to nobody else.
 import type { WebSocket } from 'ws';
-import type { RoomChatEvent, RoomMessage, RoomReadyEvent } from '../../../shared/messages.ts';
+import type { RoomChatDeletedEvent, RoomChatEvent, RoomReadyEvent } from '../../../shared/messages.ts';
 import type { Tokens } from '../auth/tokens.ts';
 import { ChatLimit } from '../chat/chatLimit.ts';
 import { isRoomId, type RoomStore } from '../db/rooms.ts';
@@ -62,12 +62,12 @@ export class RoomHub {
     this.watchers.delete(socket);
   }
 
-  send(message: RoomMessage): void {
-    const event: RoomChatEvent = { type: 'room-chat', message };
+  send(event: RoomChatEvent | RoomChatDeletedEvent): void {
+    const to = event.type === 'room-chat' ? event.message.roomId : event.roomId;
     const text = JSON.stringify(event);
     for (const [socket, { roomId, isReady, expiresAt }] of this.watchers) {
       if (expiresAt <= Date.now()) this.watchers.delete(socket);
-      else if (isReady && roomId === message.roomId) sendOrCutOff(socket, text);
+      else if (isReady && roomId === to) sendOrCutOff(socket, text);
     }
   }
 

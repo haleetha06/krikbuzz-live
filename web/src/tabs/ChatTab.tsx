@@ -68,6 +68,15 @@ export default function ChatTab({ matchId, live, place, onPlace }: Props) {
     forget(openRoomId);
   }, [openRoomId, forget]);
 
+  /** Keeps "3 members" right when someone leaves while we watch. */
+  const handleLeft = useCallback(
+    (members: number) =>
+      setLoaded((old) => old && {
+        ...old, rooms: old.rooms.map((room) => (room.id === openRoomId ? { ...room, members } : room)),
+      }),
+    [openRoomId],
+  );
+
   function enter(room: Room) {
     if (!userId) return;
     const others = (rooms ?? []).filter(({ id }) => id !== room.id);
@@ -132,6 +141,7 @@ export default function ChatTab({ matchId, live, place, onPlace }: Props) {
             label={openRoom.name}
             live={live}
             onRemoved={handleRemoved}
+            onLeft={handleLeft}
           />
         </>
       ) : (

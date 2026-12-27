@@ -170,6 +170,7 @@ export function MatchScreen({ matchId }: { matchId: string }) {
             isLost={liveCount > 0 && !isLive}
             reaction={reaction}
             spoken={spoken}
+            player={sound.player}
             onClose={ad.stop}
           />
         </ErrorBoundary>

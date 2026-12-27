@@ -1074,13 +1074,38 @@ input::placeholder {
   color: var(--lime);
 }
 
-/* Only the admin sees these */
+/* "Ravi left the room" */
+.chat .note {
+  align-self: center;
+  font-size: 0.8125rem;
+  color: var(--ink-soft);
+  overflow-wrap: anywhere;
+}
+
+/* A fan sees these under their own messages, and the admin under every message */
 .chat .delete {
   display: block;
   margin-left: -0.75rem;
   font-size: 0.8125rem;
   color: var(--problem);
   background: none;
+}
+
+/* Beside the fan's own name, so their messages take no more room than before. */
+.chat .mine {
+  position: relative;
+}
+
+.chat .mine b {
+  padding-right: 3.5rem;
+}
+
+.chat .mine .delete {
+  position: absolute;
+  top: 0;
+  right: 0;
+  min-height: 1.75rem;
+  padding: 0 0.75rem;
 }
 
 .delete-ask {

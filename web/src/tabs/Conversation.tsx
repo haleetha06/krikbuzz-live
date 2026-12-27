@@ -22,6 +22,8 @@ interface Props {
   live: LiveMatch;
   /** The server says this fan is not in the room any more. */
   onRemoved?: () => void;
+  /** Someone left the room, and this many members are still there. */
+  onLeft?: (members: number) => void;
 }
 
 /** Only rooms answer 403, to someone who is not a member. */
@@ -36,7 +38,7 @@ function merge(old: Message[], added: Message[]): Message[] {
 }
 
 /** One chat: its messages and the box to write in. Give each chat its own key. */
-export function Conversation({ path, roomId, label, live, onRemoved }: Props) {
+export function Conversation({ path, roomId, label, live, onRemoved, onLeft }: Props) {
   const { user, token, askToLogIn, callAsFan } = useSession();
   const { subscribe, liveCount, send: sendLive } = live;
   const [messages, setMessages] = useState<Message[] | null>(null);
@@ -48,13 +50,11 @@ export function Conversation({ path, roomId, label, live, onRemoved }: Props) {
   const [problem, setProblem] = useState('');
   /** Messages that came since we last asked for the chat, so its answer may not have them. */
   const arrived = useRef<Message[]>([]);
-  /** Messages an admin deleted. An answer already on its way may still have them. */
+  /** Messages that were deleted. An answer already on its way may still have them. */
   const deleted = useRef(new Set<number>());
-  /** Rooms are private, so the admin can delete only from the chat that everyone can read. */
-  const canDelete = roomId === null && user?.role === 'admin';
-  /** The message the admin is being asked about. */
+  /** The message this fan is being asked about. */
   const [askingId, setAskingId] = useState<number | null>(null);
-  const isAsking = canDelete && Boolean(messages?.some(({ id }) => id === askingId));
+  const isAsking = Boolean(user && messages?.some(({ id }) => id === askingId));
 
   const show = useCallback((message: Message) => {
     if (deleted.current.has(message.id)) return;
@@ -104,16 +104,19 @@ export function Conversation({ path, roomId, label, live, onRemoved }: Props) {
           else if (event.type === 'chat-deleted') hide(event.id);
         } else if (event.type === 'room-chat' && event.message.roomId === roomId) {
           show(event.message);
+          if (event.members !== undefined) onLeft?.(event.members);
+        } else if (event.type === 'room-chat-deleted' && event.roomId === roomId) {
+          hide(event.id);
         } else if (event.type === 'room-ready' && event.roomId === roomId) {
           // A message can come between loading the chat and the room opening, so load once more.
           setAttempt((old) => old + 1);
         }
       }),
-    [subscribe, roomId, show, hide],
+    [subscribe, roomId, show, hide, onLeft],
   );
 
-  // Stay at the newest message, unless the fan has scrolled up to read. While the admin is asked
-  // about a message, new ones must not push it away.
+  // Stay at the newest message, unless the fan has scrolled up to read. While they are asked
+  // about deleting a message, new ones must not push it away.
   const list = useRef<HTMLOListElement>(null);
   const isAtEnd = useRef(true);
   useEffect(() => {
@@ -149,6 +152,11 @@ export function Conversation({ path, roomId, label, live, onRemoved }: Props) {
     setSending('');
   }
 
+  /** Rooms are private, so there the admin can delete only their own messages, like any fan. */
+  function canDelete({ user: writer }: Message): boolean {
+    return writer.id === user?.id || (roomId === null && user?.role === 'admin');
+  }
+
   function stopAsking() {
     setAskingId(null);
     list.current?.focus({ preventScroll: true }); // The button that had the focus is gone.
@@ -159,6 +167,7 @@ export function Conversation({ path, roomId, label, live, onRemoved }: Props) {
       await callAsFan<ChatDeletedResponse>(`${path}/${id}`, undefined, 'DELETE');
       hide(id);
     } catch (error) {
+      if (isRemoval(error) && onRemoved) return onRemoved();
       if (error instanceof ApiError && error.status === 404) hide(id); // Already deleted.
       else toast(errorText(error));
     }
@@ -184,20 +193,26 @@ export function Conversation({ path, roomId, label, live, onRemoved }: Props) {
         {messages?.length === 0 && !sending && (
           <li className="quiet">Nobody has said anything yet. Start the chat.</li>
         )}
-        {messages?.map((message) => (
-          <li key={message.id} className={message.user.id === user?.id ? 'mine' : undefined}>
-            <b>{message.user.name}</b> {message.text}
-            {canDelete && (
-              <DeleteMessage
-                name={message.user.name}
-                isAsking={message.id === askingId}
-                onAsk={() => setAskingId(message.id)}
-                onKeep={stopAsking}
-                onDelete={() => remove(message.id)}
-              />
-            )}
-          </li>
-        ))}
+        {messages?.map((message) => {
+          const isMine = message.user.id === user?.id;
+          if ('kind' in message && message.kind === 'left') {
+            return <li key={message.id} className="note">{message.user.name} left the room</li>;
+          }
+          return (
+            <li key={message.id} className={isMine ? 'mine' : undefined}>
+              <b>{message.user.name}</b> {message.text}
+              {canDelete(message) && (
+                <DeleteMessage
+                  label={isMine ? 'Delete my message' : `Delete message from ${message.user.name}`}
+                  isAsking={message.id === askingId}
+                  onAsk={() => setAskingId(message.id)}
+                  onKeep={stopAsking}
+                  onDelete={() => remove(message.id)}
+                />
+              )}
+            </li>
+          );
+        })}
         {sending && (
           <li className="mine quiet">
             <b>{user?.name}</b> {sending} <small>Sending…</small>

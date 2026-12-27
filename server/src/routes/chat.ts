@@ -1,7 +1,7 @@
 import { Router, type RequestHandler } from 'express';
 import { z } from 'zod';
 import type { ChatDeletedResponse, ChatHistoryResponse, ChatResponse } from '../../../shared/api.ts';
-import { currentUser, requireAdmin } from '../auth/middleware.ts';
+import { currentUser } from '../auth/middleware.ts';
 import type { MessageCheck } from '../chat/messageCheck.ts';
 import type { ChatStore } from '../db/chat.ts';
 import { HttpError } from '../httpError.ts';
@@ -10,7 +10,8 @@ import { validate } from '../validate.ts';
 
 const HISTORY = 50;
 
-const messageParams = z.object({
+/** For the address of one message, here and in a room. */
+export const messageParams = z.object({
   messageId: z.string().regex(/^\d{1,15}$/, 'The message id must be a number').transform(Number),
 });
 
@@ -48,12 +49,17 @@ export function chatRoutes({ chat, hubs, loggedIn, check }: ChatRoutesOptions): 
     res.status(201).json(body);
   });
 
-  // For abuse that the checks let through. Rooms have no such address: they are private, even
-  // from the admin.
-  router.delete('/:messageId', loggedIn, requireAdmin);
+  // Fans can take back what they wrote. The admin can delete any message, for abuse that the
+  // checks let through.
+  router.delete('/:messageId', loggedIn);
   router.delete<{ id: string; messageId: string }>('/:messageId', async (req, res) => {
     const hub = hubFor(req.params.id);
     const { messageId } = validate(messageParams, req.params);
+    const { id, role } = currentUser(res);
+    const writer = await chat.writerOf(hub.matchId, messageId);
+    if (writer && writer !== id && role !== 'admin') {
+      throw new HttpError(403, 'You can delete only your own messages');
+    }
     if (!(await chat.delete(hub.matchId, messageId))) throw new HttpError(404, 'No such message');
     hub.send({ type: 'chat-deleted', matchId: hub.matchId, id: messageId });
     const body: ChatDeletedResponse = { deleted: messageId };

@@ -61,5 +61,5 @@ export function useSound(lastBall: BallMessage | null, reaction: Reaction | null
     }
   }, [lastBall, reaction, player]);
 
-  return { isOn: player !== null, toggle };
+  return { isOn: player !== null, player, toggle };
 }
