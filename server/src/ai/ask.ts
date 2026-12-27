@@ -1,7 +1,7 @@
 // "Ask the match": chooses a topic for the question, then lets the code in topics.ts answer it.
 import type { BallMessage } from '../../../shared/messages.ts';
 import type { Gemini } from './gemini.ts';
-import { playersIn, teamIn } from './question.ts';
+import { playersIn, recentOversIn, teamIn } from './question.ts';
 import { CANNOT_ANSWER, TOPICS, type Answer, type TopicName } from './topics.ts';
 
 const MAX_REMEMBERED = 1_000;
@@ -24,7 +24,8 @@ export class MatchQuestions {
   /** `balls` are all the balls of the current match so far. */
   async answer(question: string, balls: BallMessage[]): Promise<Answer> {
     if (OUT_OF_SCOPE.test(question)) return CANNOT_ANSWER;
-    const topic = await this.pickTopic(question, balls);
+    // "The last 5 overs" is found by code, so no topic can answer it for the whole match instead.
+    const topic = recentOversIn(question) ? 'recent_overs' : await this.pickTopic(question, balls);
     return topic === 'cannot_answer' ? CANNOT_ANSWER : TOPICS[topic].answer(question, balls);
   }
 
