@@ -372,6 +372,14 @@ header .team-chip + button {
   align-items: center;
 }
 
+.win-actions:has(.save-hint) {
+  flex-wrap: wrap;
+}
+
+.save-hint {
+  flex-basis: 100%;
+}
+
 .win-actions > :is(button, a) {
   display: grid;
   flex: 1;

@@ -153,6 +153,9 @@ describe('making and joining a room', () => {
     );
     expect((await join(token, { team: TEAMS[0].name })).status).toBe(409);
     expect((await request('/rooms', token, { name: 'One more' })).status).toBe(409);
+    // These tries count too, so a fan with a full list cannot ask the database without end.
+    const more = await Promise.all(countFrom(2, 10).map(() => join(token, { code: 'BCDFG' })));
+    expect(more.filter(({ status }) => status === 429)).toHaveLength(1);
   });
 });
 

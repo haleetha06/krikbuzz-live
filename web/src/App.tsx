@@ -1,4 +1,5 @@
 import { SessionProvider } from './account/session.tsx';
+import { ErrorBoundary, PartProblem } from './ErrorBoundary.tsx';
 import { MatchScreen } from './match/MatchScreen.tsx';
 import { TeamProvider } from './team/TeamProvider.tsx';
 
@@ -7,10 +8,12 @@ const MATCH_ID = 'demo';
 
 export function App() {
   return (
-    <TeamProvider>
-      <SessionProvider>
-        <MatchScreen matchId={MATCH_ID} />
-      </SessionProvider>
-    </TeamProvider>
+    <ErrorBoundary fallback={<PartProblem text="Something went wrong. Reload to see the score." />}>
+      <TeamProvider>
+        <SessionProvider>
+          <MatchScreen matchId={MATCH_ID} />
+        </SessionProvider>
+      </TeamProvider>
+    </ErrorBoundary>
   );
 }

@@ -27,7 +27,15 @@ describe('tokens', () => {
   const tokens = new Tokens(SECRET);
 
   it('give back the user they were made for', () => {
-    expect(tokens.read(tokens.create('user-1'))).toBe('user-1');
+    expect(tokens.read(tokens.create('user-1'))).toEqual({
+      userId: 'user-1', expiresAt: expect.any(Number),
+    });
+  });
+
+  it('last 7 days', () => {
+    const week = 7 * 24 * 60 * 60 * 1_000;
+    const { expiresAt } = tokens.read(tokens.create('user-1'))!;
+    expect(Math.abs(expiresAt - Date.now() - week)).toBeLessThan(2_000);
   });
 
   it('are refused when fake, unsigned or expired', () => {

@@ -24,11 +24,11 @@ describe('room codes', () => {
 
 describe('opening a room', () => {
   /** A fan whose membership check has not been answered yet. */
-  function opening() {
+  function opening(expiresAt = Infinity) {
     let answer: (isMember: boolean) => void = () => undefined;
     const hub = new RoomHub(
       { isMember: () => new Promise((resolve) => (answer = resolve)) },
-      { read: (token) => token },
+      { read: (userId) => ({ userId, expiresAt }) },
     );
     const socket = { bufferedAmount: 0, send: vi.fn() };
     const opened = hub.watch(socket as unknown as WebSocket, { roomId, token: 'asha' });
@@ -45,6 +45,19 @@ describe('opening a room', () => {
     expect(socket.send.mock.calls.map(([text]) => JSON.parse(text).type)).toEqual([
       'room-ready', 'room-chat',
     ]);
+  });
+
+  it('stops when the login of the fan expires', async () => {
+    vi.useFakeTimers();
+    const { hub, socket, opened, answer } = opening(Date.now() + 1_000);
+    answer(true);
+    await opened;
+    hub.send(message);
+    expect(socket.send).toHaveBeenCalledTimes(2); // "room-ready" and the message.
+    vi.advanceTimersByTime(1_000);
+    hub.send(message);
+    expect(socket.send).toHaveBeenCalledTimes(2);
+    vi.useRealTimers();
   });
 
   it('does not open a room that the fan left during the check', async () => {

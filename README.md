@@ -119,7 +119,7 @@ A fan can pick a favourite team, with or without an account. The app then takes 
 
 - **The score never waits.** The message comes from the ball that is already on screen, with no request to the server. Confetti is drawn behind the score and keeps to the sides. The next ball ends any celebration. The result card pushes the feed down and does not cover it.
 - **Every name and number comes from the balls** (`team/mood.ts`), not from AI. If the app doesn't have every ball of an innings, it names no best player.
-- **The win card is drawn on the fan's phone** (`team/winPicture.ts`), with no AI image, photo or upload. That code loads only after a win, and draws a second after the winning ball. Share opens the phone's own share menu, and only shows where the browser can share pictures. Save works everywhere. The card says that the match is simulated, because the picture travels without the app.
+- **The win card is drawn on the fan's phone** (`team/winPicture.ts`), with no AI image, photo or upload. That code loads only after a win, and draws a second after the winning ball. Share opens the phone's own share menu, and only shows where the browser can share pictures. Save works everywhere. On an iPhone, it first shows the picture big and says to press and hold it, because a download there does not go to the photos. The card says that the match is simulated, because the picture travels without the app.
 - **If a fan's team is not playing**, the app asks which side to back for that match only.
 - **To change the look**, edit `team/team.css`. It holds the team colours and what each mood looks like.
 

@@ -65,8 +65,9 @@ export function roomRoutes({ rooms, roomHub, check }: RoomRoutesOptions): Router
   router.post('/join', async (req, res) => {
     const by = validate(joinSchema, req.body);
     const { id } = currentUser(res);
-    await refuseIfFull(id);
+    // First, so that a flood of tries does not reach the database.
     refuseIfTooFast(joinLimit, res, 'You can try 10 codes in a minute.');
+    await refuseIfFull(id);
     const room = await rooms.join(by, id);
     if (!room) throw new HttpError(404, 'No room has this code. Check it and try again.');
     const body: RoomResponse = { room };

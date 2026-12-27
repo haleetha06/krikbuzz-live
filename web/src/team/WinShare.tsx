@@ -1,5 +1,6 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type MouseEvent } from 'react';
 import { toast } from 'sonner';
+import { isIPhone } from '../isIPhone.ts';
 import { CARD_HEIGHT, CARD_WIDTH, describeCard, fileName, shareText, type WinCard } from './winCard.ts';
 
 /** Lets the winning ball and its confetti play first, because drawing keeps the phone busy. */
@@ -38,6 +39,13 @@ export function WinShare({ card }: { card: WinCard }) {
     };
   }, [card]);
 
+  /** An iPhone keeps downloads away from the photos, so the first tap shows the better way. */
+  function handleSave(event: MouseEvent) {
+    if (isBig || !isIPhone()) return;
+    event.preventDefault();
+    setIsBig(true);
+  }
+
   if (failed) return null;
   const canShare = picture && navigator.canShare?.({ files: [picture.file] });
   return (
@@ -58,7 +66,8 @@ export function WinShare({ card }: { card: WinCard }) {
           {canShare && (
             <button type="button" onClick={() => share(picture.file, card)}>Share</button>
           )}
-          <a href={picture.url} download={picture.file.name}>Save</a>
+          <a href={picture.url} download={picture.file.name} onClick={handleSave}>Save</a>
+          {isBig && isIPhone() && <p role="status" className="save-hint">Press and hold the picture to save it to your photos.</p>}
         </div>
       ) : (
         <p className="win-actions">Making your win card…</p>

@@ -9,6 +9,8 @@ import { sendOrCutOff } from './hub.ts';
 interface Watcher {
   roomId: string;
   userId: string;
+  /** When their login ends. After that they get nothing more. */
+  expiresAt: number;
   /** False until the database has said that this fan is a member. */
   isReady: boolean;
 }
@@ -31,14 +33,14 @@ export class RoomHub {
     this.watchers.delete(socket);
     const { roomId, token } = request as { roomId?: unknown; token?: unknown };
     if (!isRoomId(roomId) || typeof token !== 'string') return;
-    const userId = this.tokens.read(token);
-    if (!userId || this.limit.waitMs(userId) > 0) return;
+    const login = this.tokens.read(token);
+    if (!login || this.limit.waitMs(login.userId) > 0) return;
 
     // Listed before we ask, so that leaving the room in the meantime still takes it off.
-    const watcher: Watcher = { roomId, userId, isReady: false };
+    const watcher: Watcher = { roomId, ...login, isReady: false };
     this.watchers.set(socket, watcher);
 
-    const isMember = await this.rooms.isMember(roomId, userId);
+    const isMember = await this.rooms.isMember(roomId, login.userId);
     if (this.watchers.get(socket) !== watcher) return; // Left, or opened another room.
     if (!isMember) return void this.watchers.delete(socket);
     watcher.isReady = true;
@@ -54,8 +56,9 @@ export class RoomHub {
   send(message: RoomMessage): void {
     const event: RoomChatEvent = { type: 'room-chat', message };
     const text = JSON.stringify(event);
-    for (const [socket, { roomId, isReady }] of this.watchers) {
-      if (isReady && roomId === message.roomId) sendOrCutOff(socket, text);
+    for (const [socket, { roomId, isReady, expiresAt }] of this.watchers) {
+      if (expiresAt <= Date.now()) this.watchers.delete(socket);
+      else if (isReady && roomId === message.roomId) sendOrCutOff(socket, text);
     }
   }
 
