@@ -13,6 +13,8 @@ import type {
 export class Fan {
   readonly balls: BallMessage[] = [];
   readonly chat: ChatMessage[] = [];
+  /** The ids of the messages an admin deleted. */
+  readonly deletedChat: number[] = [];
   readonly roomChat: RoomMessage[] = [];
   /** The ids of the rooms the server has opened for this fan. */
   readonly openRooms: string[] = [];
@@ -27,6 +29,7 @@ export class Fan {
       const message = JSON.parse(data.toString()) as ServerMessage;
       if (message.type === 'ball') this.balls.push(message);
       if (message.type === 'chat') this.chat.push(message.message);
+      if (message.type === 'chat-deleted') this.deletedChat.push(message.id);
       if (message.type === 'room-chat') this.roomChat.push(message.message);
       if (message.type === 'room-ready') this.openRooms.push(message.roomId);
       if (message.type === 'leaderboard') this.leaderboards.push(message);

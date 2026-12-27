@@ -102,6 +102,14 @@ export interface ChatEvent {
   message: ChatMessage;
 }
 
+/** An admin removed a message from the match chat. Sent to every connected fan, to take it off the screen. */
+export interface ChatDeletedEvent {
+  type: 'chat-deleted';
+  matchId: string;
+  /** The id of the message. */
+  id: number;
+}
+
 /** One message in a chat room. It passed the same moderation as the public chat. */
 export interface RoomMessage extends Omit<ChatMessage, 'matchId'> {
   roomId: string;
@@ -143,6 +151,7 @@ export type ServerMessage =
   | HistoryMessage
   | PongMessage
   | ChatEvent
+  | ChatDeletedEvent
   | RoomChatEvent
   | RoomReadyEvent
   | LeaderboardMessage;

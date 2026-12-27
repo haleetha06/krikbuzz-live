@@ -13,9 +13,9 @@ const pool = createPool();
 const yesNo = vi.fn<Gemini['yesNo']>();
 let server: RunningServer;
 
-async function request(path: string, body?: unknown, token?: string) {
+async function request(path: string, body?: unknown, token?: string, method?: 'DELETE') {
   const response = await fetch(`http://localhost:${server.port}/api${path}`, {
-    method: body === undefined ? 'GET' : 'POST',
+    method: method ?? (body === undefined ? 'GET' : 'POST'),
     headers: {
       'Content-Type': 'application/json',
       ...(token && { Authorization: `Bearer ${token}` }),
@@ -142,6 +142,43 @@ describe('moderation', () => {
     yesNo.mockReset().mockResolvedValue(0);
     expect((await Promise.all(waiting)).every(({ status }) => status === 201)).toBe(true);
     fan.leave();
+  });
+});
+
+describe('deleting a message', () => {
+  const remove = (id: unknown, token?: string, match = 'demo') =>
+    request(`/matches/${match}/chat/${id}`, undefined, token, 'DELETE');
+
+  it('takes it away from every fan and from the database, and only that one', async () => {
+    const admin = (await signup('Admin')).body;
+    await pool.query(`UPDATE users SET role = 'admin' WHERE id = $1`, [admin.user.id]);
+    const token = await newToken();
+    const bad = (await say('something that slipped through', token)).body.message;
+    const good = (await say('lovely over', token)).body.message;
+    const fans = [1, 2].map(() => new Fan(server.port, 'matchId=demo&since=0'));
+    await vi.waitUntil(() => fans.every((fan) => fan.balls.length > 0));
+
+    expect(await remove(bad.id, admin.token)).toMatchObject({ status: 200, body: { deleted: bad.id } });
+    await vi.waitUntil(() => fans.every((fan) => fan.deletedChat.length > 0), 1_000);
+    expect((await remove(bad.id, admin.token)).status).toBe(404); // It is already gone.
+    fans.forEach((fan) => fan.leave());
+    for (const fan of fans) expect(fan.deletedChat).toEqual([bad.id]);
+    const ids = (await history()).map(({ id }) => id);
+    expect(ids).not.toContain(bad.id);
+    expect(ids).toContain(good.id);
+
+    expect((await remove(good.id, admin.token, 'nope')).status).toBe(404);
+    for (const id of ['abc', '-1', '1.5', '9'.repeat(30)]) {
+      expect((await remove(id, admin.token)).status).toBe(400);
+    }
+  });
+
+  it('is refused for guests and fans, even for their own message', async () => {
+    const token = await newToken();
+    const { id } = (await say('my own message', token)).body.message;
+    expect((await remove(id)).status).toBe(401);
+    expect((await remove(id, token)).status).toBe(403);
+    expect((await history()).map((message) => message.id)).toContain(id);
   });
 });
 

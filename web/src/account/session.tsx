@@ -13,7 +13,7 @@ interface Session {
   askToLogIn(): void;
   logOut(): void;
   /** Calls the API with the fan's token. If the token has expired, logs them out. */
-  callAsFan<T>(path: string, body?: unknown): Promise<T>;
+  callAsFan<T>(path: string, body?: unknown, method?: 'DELETE'): Promise<T>;
 }
 
 const SessionContext = createContext<Session | null>(null);
@@ -53,15 +53,15 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const callAsFan = useCallback(
-    async <T,>(path: string, body?: unknown): Promise<T> => {
+    async <T,>(path: string, body?: unknown, method?: 'DELETE'): Promise<T> => {
       try {
-        return await callApi<T>(path, { body, token });
+        return await callApi<T>(path, { body, method, token });
       } catch (error) {
         if (error instanceof ApiError && error.status === 401) {
           change(null);
           // Ask only when the fan has just tried to do something. A page that is still loading
           // must not cover the score with a log-in window.
-          if (body !== undefined) setIsAsking(true);
+          if (body !== undefined || method) setIsAsking(true);
         }
         throw error;
       }

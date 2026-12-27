@@ -16,11 +16,12 @@ export class ApiError extends Error {
 interface RequestOptions {
   /** Sent as JSON. A request with a body is a POST. */
   body?: unknown;
+  method?: 'DELETE';
   token?: string;
 }
 
 /** Calls our API and returns the JSON answer, or throws an ApiError. */
-export async function callApi<T>(path: string, { body, token }: RequestOptions = {}): Promise<T> {
+export async function callApi<T>(path: string, { body, method, token }: RequestOptions = {}): Promise<T> {
   const headers: Record<string, string> = {};
   if (body !== undefined) headers['Content-Type'] = 'application/json';
   if (token) headers.Authorization = `Bearer ${token}`;
@@ -28,7 +29,7 @@ export async function callApi<T>(path: string, { body, token }: RequestOptions =
   let response: Response;
   try {
     response = await fetch(path, {
-      method: body === undefined ? 'GET' : 'POST',
+      method: method ?? (body === undefined ? 'GET' : 'POST'),
       headers,
       body: body === undefined ? undefined : JSON.stringify(body),
     });
