@@ -152,7 +152,7 @@ function OfflineNotice({ ball }: { ball: BallMessage }) {
 }
 
 /** Takes the place of the run rate, so the fan knows the score may be old. */
-function LostNotice() {
+export function LostNotice() {
   const [seconds, setSeconds] = useState(0);
   useEffect(() => {
     const since = Date.now();

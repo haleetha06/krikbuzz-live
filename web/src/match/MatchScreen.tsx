@@ -13,6 +13,8 @@ import { ResultCard } from '../team/ResultCard.tsx';
 import { TeamPicker } from '../team/TeamPicker.tsx';
 import { TeamPrompt } from '../team/TeamPrompt.tsx';
 import { useTeam } from '../team/TeamProvider.tsx';
+import { AdBreak } from '../ad/AdBreak.tsx';
+import { useAdBreak } from '../ad/useAdBreak.ts';
 import { AdminControls } from './AdminControls.tsx';
 import { Board } from './Board.tsx';
 import { Feed } from './Feed.tsx';
@@ -76,6 +78,9 @@ export function MatchScreen({ matchId }: { matchId: string }) {
   }, [wonRun]); // Once for each win, and not again when the tab changes.
   const predictions = usePredictions(matchId, live, tab === 'predict' ? null : openPredict);
   const tabs = Object.entries(TABS).filter(([value]) => !isWide || value !== 'live');
+  // Only on the Live tab, so an ad never interrupts a prediction, a message or a question. A wide
+  // screen always has one of those open beside the feed, so there it plays only when asked for.
+  const ad = useAdBreak(lastBall, tab === 'live' && !isSaved);
 
   const feed = (
     <ErrorBoundary fallback={BROKEN_PART}>
@@ -95,7 +100,12 @@ export function MatchScreen({ matchId }: { matchId: string }) {
       {failed ? (
         <LoadProblem what="the match" onRetry={live.retry} />
       ) : (
-        <Feed balls={balls} missed={missed} onDismissMissed={live.dismissMissed} />
+        <Feed
+          balls={balls}
+          missed={missed}
+          onDismissMissed={live.dismissMissed}
+          onPlayAd={isSaved ? null : ad.start}
+        />
       )}
     </ErrorBoundary>
   );
@@ -152,6 +162,18 @@ export function MatchScreen({ matchId }: { matchId: string }) {
         </Tabs.List>
       </main>
       <Toaster position="bottom-center" duration={3500} offset={72} mobileOffset={TOAST_OFFSET} />
+      {ad.isOn && lastBall && !isSaved && (
+        <ErrorBoundary fallback={null}>
+          <AdBreak
+            ball={lastBall}
+            balls={balls}
+            isLost={liveCount > 0 && !isLive}
+            reaction={reaction}
+            spoken={spoken}
+            onClose={ad.stop}
+          />
+        </ErrorBoundary>
+      )}
     </Tabs.Root>
   );
 }

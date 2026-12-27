@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { Fragment, useState } from 'react';
 import type { BallMessage } from '../../../shared/messages.ts';
 import { endsInnings, endsOver } from '../../../shared/predictions.ts';
 import { BallMarker } from './BallMarker.tsx';
@@ -14,10 +14,12 @@ interface Props {
   balls: BallMessage[] | null;
   missed: BallMessage[];
   onDismissMissed(): void;
+  /** Null when there is no live score to show under an ad. */
+  onPlayAd: (() => void) | null;
 }
 
 /** Every ball, newest first. */
-export function Feed({ balls, missed, onDismissMissed }: Props) {
+export function Feed({ balls, missed, onDismissMissed, onPlayAd }: Props) {
   const [limit, setLimit] = useState(PAGE);
   if (!balls) return <p role="status" className="quiet">Loading the last few overs…</p>;
 
@@ -37,12 +39,19 @@ export function Feed({ balls, missed, onDismissMissed }: Props) {
         </div>
       )}
       <ol className="feed" aria-label="Ball by ball, newest first">
-        {shown.map((over) => (
-          <OverCard
-            key={over.balls[0].seq}
-            over={over}
-            wasMissed={({ seq }) => seq >= firstMissed && seq <= lastMissed}
-          />
+        {shown.map((over, place) => (
+          <Fragment key={over.balls[0].seq}>
+            <OverCard
+              over={over}
+              wasMissed={({ seq }) => seq >= firstMissed && seq <= lastMissed}
+            />
+            {place === 0 && onPlayAd && (
+              <li className="card ad-offer">
+                <p>An ad should never cost you a ball.</p>
+                <button type="button" onClick={onPlayAd}>See a demo ad</button>
+              </li>
+            )}
+          </Fragment>
         ))}
       </ol>
       {overs.length > shown.length && (

@@ -51,6 +51,7 @@ While changing code, run `npm run dev:server` and `npm run dev:web` in two termi
 | `web/src/team` | The fan's favourite team: picking it, and the celebrations and kind words |
 | `web/src/sound` | The match sounds and the button that turns them on |
 | `web/src/account` | Sign-up, log-in and who is logged in |
+| `web/src/ad` | The demo ad and the small live score under it |
 | `shared` | Types used by both the server and the web app |
 | `tests` | Automated tests |
 
@@ -157,6 +158,16 @@ The AI is Google's Gemini, on its free tier. Without a `GEMINI_API_KEY` the app 
 - **Screen readers** hear boundaries, wickets and the end of each over. Reading out every ball would never let them finish.
 
 Libraries used on the screens: [Radix Tabs](https://www.radix-ui.com/primitives) (tabs that work with a keyboard) and [Sonner](https://github.com/emilkowalski/sonner) (short messages), both MIT, and the [Barlow Condensed](https://fontsource.org/fonts/barlow-condensed) typeface by The Barlow Project Authors, under the Open Font License.
+
+## An ad that never costs a ball
+
+Ads pay for a match centre, but fans lose the score when one covers the screen. Here the ad keeps a small live scorecard under it: the score, the overs, what is needed, the last six balls, the newest line of commentary, and the same lime or red flash for a boundary or a wicket.
+
+- **See it now:** press "See a demo ad" under the newest over, or open the app with `/?ad` at the end of the address.
+- **When it shows:** once in a match, 2 seconds after the first innings ends, and only to a fan on the Live tab, so it never interrupts a prediction, a chat message or a question. A laptop always has one of those open beside the feed, so there it plays only when asked for. It can be closed at once, and closes itself after 15 seconds.
+- **No ball is missed.** The ad is drawn on top of the match, which keeps its connection and receives every ball behind it. `tests/screens/ad.spec.ts` checks the small score on every ball during an ad, and then that all of them are in the feed.
+- **It is only a demonstration.** The brand is invented, and the ad is drawn in code. There is no ad network and no tracking.
+- **Nothing else is lost.** A prediction's result that comes in during the ad is shown as soon as the ad has gone.
 
 ## Speed test
 
