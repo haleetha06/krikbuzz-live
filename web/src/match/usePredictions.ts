@@ -28,12 +28,17 @@ export function usePredictions(matchId: string, live: LiveMatch, onPickAgain: ((
     latest.current = { predictions, lastBall, onPickAgain };
   });
 
+  // Two loads can overlap, and both then find the same new result. Only the first may tell the fan.
+  const announced = useRef<OverId[]>([]);
+
   const load = useCallback(async () => {
     const answer = await callAsFan<PredictionsResponse>(path);
     const shown = latest.current.predictions;
     for (const now of answer.predictions) {
       const before = shown.find((old) => isSameOver(old, now));
       if (before?.status !== 'pending' || now.status !== 'scored') continue;
+      if (announced.current.some((over) => isSameOver(over, now))) continue;
+      announced.current.push(now);
       afterAd(() => {
         const { lastBall: newestBall, onPickAgain } = latest.current;
         announcePick(now, { predictions: answer.predictions, newestBall, onPickAgain });
@@ -42,10 +47,16 @@ export function usePredictions(matchId: string, live: LiveMatch, onPickAgain: ((
     setPredictions(answer.predictions);
   }, [callAsFan, path]);
 
+  // "Please log in" is out of date once the fan has.
+  useEffect(() => setProblem(''), [user]);
+
   // Loads after logging in and after every reconnect, and clears after logging out.
   useEffect(() => {
     if (user) load().catch((error: unknown) => setProblem(errorText(error)));
-    else setPredictions([]);
+    else {
+      setPredictions([]);
+      announced.current = []; // The next fan to log in here may have picked the same over.
+    }
   }, [user, load, liveCount]);
 
   // The server sends the leaderboard once an over is scored, so that is when points are ready.

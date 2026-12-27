@@ -23,12 +23,14 @@ describe('room codes', () => {
 });
 
 describe('opening a room', () => {
+  const asha = { id: 'asha', email: 'asha@example.com', name: 'Asha', role: 'fan' as const };
   /** A fan whose membership check has not been answered yet. */
   function opening(expiresAt = Infinity) {
     let answer: (isMember: boolean) => void = () => undefined;
     const hub = new RoomHub(
       { isMember: () => new Promise((resolve) => (answer = resolve)) },
-      { read: (userId) => ({ userId, expiresAt }) },
+      { read: (userId) => ({ userId, expiresAt, version: 0 }) },
+      { findByLogin: async (login) => (login.version === 0 ? asha : null) },
     );
     const socket = { bufferedAmount: 0, send: vi.fn() };
     const opened = hub.watch(socket as unknown as WebSocket, { roomId, token: 'asha' });

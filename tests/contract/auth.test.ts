@@ -81,6 +81,15 @@ describe('signing up', () => {
     expect((await post('/auth/signup', {})).status).toBe(400);
     expect((await post('/auth/signup', '{broken')).status).toBe(400);
   });
+
+  it('refuses a name nobody can see, and keeps names in any script', async () => {
+    for (const name of ['\u200b', '\u200b \u2060', 'a\u0000b']) {
+      const { status, body } = await signup({ name });
+      expect(status).toBe(400);
+      expect(body.fields).toEqual({ name: 'Enter your name' });
+    }
+    for (const name of ['அருண்', 'José', '🏏']) expect((await signup({ name })).status).toBe(201);
+  });
 });
 
 describe('logging in', () => {

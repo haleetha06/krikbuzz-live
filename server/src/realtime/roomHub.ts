@@ -4,6 +4,7 @@ import type { RoomChatEvent, RoomMessage, RoomReadyEvent } from '../../../shared
 import type { Tokens } from '../auth/tokens.ts';
 import { ChatLimit } from '../chat/chatLimit.ts';
 import { isRoomId, type RoomStore } from '../db/rooms.ts';
+import type { UserStore } from '../db/users.ts';
 import { sendOrCutOff } from './hub.ts';
 
 interface Watcher {
@@ -18,14 +19,20 @@ interface Watcher {
 export class RoomHub {
   private readonly rooms: Pick<RoomStore, 'isMember'>;
   private readonly tokens: Pick<Tokens, 'read'>;
+  private readonly users: Pick<UserStore, 'findByLogin'>;
   /** The one room each connection has open. */
   private readonly watchers = new Map<WebSocket, Watcher>();
   /** Opening a room asks the database, so one fan can't do it without end. */
   private readonly limit = new ChatLimit(30, 10_000);
 
-  constructor(rooms: Pick<RoomStore, 'isMember'>, tokens: Pick<Tokens, 'read'>) {
+  constructor(
+    rooms: Pick<RoomStore, 'isMember'>,
+    tokens: Pick<Tokens, 'read'>,
+    users: Pick<UserStore, 'findByLogin'>,
+  ) {
     this.rooms = rooms;
     this.tokens = tokens;
+    this.users = users;
   }
 
   /** Opens a room on this connection in place of the last one. Without a room, only closes that. */
@@ -37,10 +44,12 @@ export class RoomHub {
     if (!login || this.limit.waitMs(login.userId) > 0) return;
 
     // Listed before we ask, so that leaving the room in the meantime still takes it off.
-    const watcher: Watcher = { roomId, ...login, isReady: false };
+    const { userId, expiresAt } = login;
+    const watcher: Watcher = { roomId, userId, expiresAt, isReady: false };
     this.watchers.set(socket, watcher);
 
-    const isMember = await this.rooms.isMember(roomId, login.userId);
+    const isMember =
+      (await this.rooms.isMember(roomId, userId)) && (await this.users.findByLogin(login)) !== null;
     if (this.watchers.get(socket) !== watcher) return; // Left, or opened another room.
     if (!isMember) return void this.watchers.delete(socket);
     watcher.isReady = true;
@@ -59,6 +68,13 @@ export class RoomHub {
     for (const [socket, { roomId, isReady, expiresAt }] of this.watchers) {
       if (expiresAt <= Date.now()) this.watchers.delete(socket);
       else if (isReady && roomId === message.roomId) sendOrCutOff(socket, text);
+    }
+  }
+
+  /** Call this after a new password, so a phone that was logged in before it gets nothing more. */
+  endLogins(userId: string): void {
+    for (const [socket, watcher] of this.watchers) {
+      if (watcher.userId === userId) this.watchers.delete(socket);
     }
   }
 

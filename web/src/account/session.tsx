@@ -1,7 +1,9 @@
-import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import type { AuthResponse, User } from '../../../shared/api.ts';
 import { ApiError, callApi } from '../api.ts';
 import { AuthDialog } from './AuthDialog.tsx';
+import { confirmEmail, offerToConfirm } from './confirmEmail.ts';
+import { confirmToken, resetToken } from './emailLink.ts';
 
 const STORAGE_KEY = 'krikbuzz.session';
 
@@ -44,13 +46,41 @@ function save(auth: AuthResponse | null): void {
 /** Remembers who is logged in. The server still checks the token and the role on every request. */
 export function SessionProvider({ children }: { children: ReactNode }) {
   const [auth, setAuth] = useState(readSaved);
-  const [isAsking, setIsAsking] = useState(false);
+  const [isAsking, setIsAsking] = useState(resetToken !== null);
+  /** Only the first window is for the new password. Later ones are for logging in. */
+  const [openedToReset, setOpenedToReset] = useState(resetToken !== null);
+  /** True from when the server refuses the token until the next log-in. */
+  const [hasExpired, setHasExpired] = useState(false);
   const token = auth?.token;
 
   const change = useCallback((next: AuthResponse | null) => {
     save(next);
     setAuth(next);
+    setHasExpired(false);
   }, []);
+
+  useEffect(() => {
+    if (confirmToken) void confirmEmail(confirmToken);
+  }, []);
+
+  function finishLogIn(next: AuthResponse) {
+    change(next);
+    void offerToConfirm(next.token);
+  }
+
+  // Logging in or out in one tab does the same in the others. A null key means all was cleared.
+  useEffect(() => {
+    const follow = ({ key }: StorageEvent) => {
+      if (key !== STORAGE_KEY && key !== null) return;
+      const next = readSaved();
+      setAuth(next);
+      setHasExpired(false);
+      // Nothing left to log in to. A window for a new password stays: its link works only once.
+      if (next && !openedToReset) setIsAsking(false);
+    };
+    window.addEventListener('storage', follow);
+    return () => window.removeEventListener('storage', follow);
+  }, [openedToReset]);
 
   const callAsFan = useCallback(
     async <T,>(path: string, body?: unknown, method?: 'DELETE'): Promise<T> => {
@@ -59,6 +89,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       } catch (error) {
         if (error instanceof ApiError && error.status === 401) {
           change(null);
+          setHasExpired(true);
           // Ask only when the fan has just tried to do something. A page that is still loading
           // must not cover the score with a log-in window.
           if (body !== undefined || method) setIsAsking(true);
@@ -83,7 +114,17 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   return (
     <SessionContext value={session}>
       {children}
-      {isAsking && <AuthDialog onDone={change} onClose={() => setIsAsking(false)} />}
+      {isAsking && (
+        <AuthDialog
+          hasExpired={hasExpired}
+          resetToken={openedToReset ? resetToken : null}
+          onDone={finishLogIn}
+          onClose={() => {
+            setIsAsking(false);
+            setOpenedToReset(false);
+          }}
+        />
+      )}
     </SessionContext>
   );
 }

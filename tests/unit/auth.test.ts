@@ -28,7 +28,7 @@ describe('tokens', () => {
 
   it('give back the user they were made for', () => {
     expect(tokens.read(tokens.create('user-1'))).toEqual({
-      userId: 'user-1', expiresAt: expect.any(Number),
+      userId: 'user-1', version: 0, expiresAt: expect.any(Number),
     });
   });
 

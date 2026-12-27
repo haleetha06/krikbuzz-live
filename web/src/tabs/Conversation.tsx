@@ -120,6 +120,9 @@ export function Conversation({ path, roomId, label, live, onRemoved }: Props) {
     if (isAtEnd.current && !isAsking && list.current) list.current.scrollTop = list.current.scrollHeight;
   }, [messages, sending, isAsking]);
 
+  // "Please log in" is out of date once the fan has.
+  useEffect(() => setProblem(''), [user]);
+
   function noteScroll() {
     const { scrollTop, scrollHeight, clientHeight } = list.current!;
     isAtEnd.current = scrollHeight - scrollTop - clientHeight < 40;
