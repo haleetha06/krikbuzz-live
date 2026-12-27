@@ -28,6 +28,8 @@ describe('the word check', () => {
     'mairu', 'poda mayiru', 'MAIRUUUU', 'm@iru', 'ma1ru', 'm a i r u', 'm*iru', 'mayirandi', 'punda', 'p u n d a', 'pundaaa', 'p*nda',
     'thevidiya paiya', 'thevdiyapaiya', 'dei koothi', 'thayoli', 'oombu da', 'ngotha', 'ommala', 'poda naaye', 'theru naye',
     'மயிரு', 'போடா மயிரு', 'புண்டை', 'டேய் புண்ட', 'தேவிடியா பையா', 'தேவடியாபயலே', 'கூதி', 'ஊம்புடா', 'ஓத்தா', 'போடா நாயே',
+    'டேய் நாயே', 'நாயே', 'நாயே போடா', 'வாடா நாயே', 'போடா நாய்', 'போடா பன்னி', 'டேய் பன்னி டா', 'ங்கொம்மா', 'ஓழு',
+    'poda naai', 'Poda naai unakku enna theriyum', 'dei naai', 'dei panni', 'poda panni da', 'sori naai', 'ookka', 'oolu', 'gommala',
   ])('blocks %j', (text) => expect(hasAbusiveWords(text)).toBe(true));
 
   it.each([
@@ -41,6 +43,9 @@ describe('the word check', () => {
     'Sunni', 'naaye players aaye hai', 'Punjab da naye captain', 'Mysuru', 'pundit', 'pool la paathen', 'oorla mazhai', 'thala Dhoni', 'mass da',
     'செம்ம ஷாட் டா', 'சிக்ஸ் அடி', 'மயிரிழையில் தப்பினார்', 'மயிர்க்கூச்செறியும் ஆட்டம்', 'ஒத்த ரன் வேணும்', 'தெருக்கூத்து',
     'நாய் மைதானத்துக்குள்ள வந்துடுச்சு', 'தேவி அடித்தார்', 'பந்து போட்டா விக்கெட்', 'என்ன பண்ணி வச்சிருக்க',
+    'நாயே வந்துச்சு மைதானத்துல', 'டேய் நாய் வந்துடுச்சு', 'தெரு நாய் உள்ள வந்துச்சு', 'ஊக்கம் கொடுங்க', 'ஒழுங்கா ஆடு', 'உங்கம்மா நலமா',
+    'dei naai ground kulla vandhuduchu', 'theru naai ground la', 'dei panni mudi da', 'over poda panni win pannanga',
+    'nalla panni', 'ookkam kudunga', 'oolal', 'oolong tea', 'kommala', 'ungomma nalama',
   ])('allows %j', (text) => expect(hasAbusiveWords(text)).toBe(false));
 
   // Sign-up names go through the same check.
