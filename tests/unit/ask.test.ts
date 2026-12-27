@@ -104,6 +104,27 @@ describe('answers from the stored balls, with no AI', () => {
   });
 });
 
+describe('the run rate over the last few overs', () => {
+  // Over 1: six singles, a wide (1) and a no-ball hit for 4 (4 + 1) = 12 runs from 6 legal balls.
+  // Over 2: six dots. Wides and no-balls add runs but are not legal balls, so 12 runs in 12 balls.
+  const extrasOver = innings(1, ['Monsoon XI', 'Harbour Kites'], ['Parth Dori', 'Rafiq Jahaaz'], [
+    { ...pair, runs: 1 }, { ...swapped, runs: 1 },
+    { ...pair, extras: 1, extraType: 'wide' },
+    { ...pair, runs: 4, extras: 1, extraType: 'no-ball' },
+    { ...pair, runs: 1 }, { ...swapped, runs: 1 }, { ...pair, runs: 1 }, { ...swapped, runs: 1 },
+    ...Array.from({ length: 6 }, () => ({ ...pair })),
+  ]);
+
+  it('counts wides and no-balls as runs but not as balls', async () => {
+    expect(await ask('What is the run rate in the last 2 overs?', asBalls(extrasOver))).toBe(
+      'In the last 2 overs of the Monsoon XI innings (overs 1 to 2): 12 runs and 0 wickets, 6 an over.',
+    );
+    expect(await ask('run rate in the last 1 overs', asBalls(extrasOver.slice(0, 8)))).toContain(
+      '12 runs and 0 wickets, 12 an over.',
+    );
+  });
+});
+
 describe('questions the data cannot answer', () => {
   it.each([
     'Who will win?',
