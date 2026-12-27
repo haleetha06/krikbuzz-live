@@ -4,7 +4,9 @@ import type { AddressInfo } from 'node:net';
 import { setTimeout as wait } from 'node:timers/promises';
 import type pg from 'pg';
 import { CommentaryBook } from './ai/commentary.ts';
-import { loadCommentary, startCommentaryWriter } from './ai/commentaryWriter.ts';
+import { loadCommentary, startWriter } from './ai/commentaryWriter.ts';
+import { SummaryBook } from './ai/summary.ts';
+import { loadSummaries } from './ai/summaryWriter.ts';
 import type { Gemini } from './ai/gemini.ts';
 import { createApp } from './app.ts';
 import { Tokens } from './auth/tokens.ts';
@@ -35,7 +37,9 @@ export async function startServer(options: {
   const scripts = await loadScripts(pool);
   const commentary = new CommentaryBook(scripts);
   await loadCommentary(pool, commentary);
-  const store = new BallStore(pool, scripts, commentary);
+  const summaries = new SummaryBook(scripts);
+  await loadSummaries(pool, summaries);
+  const store = new BallStore(pool, scripts, commentary, summaries);
 
   const users = new UserStore(pool);
 
@@ -73,10 +77,11 @@ export async function startServer(options: {
   const [firstMatch] = hubs.keys();
   const stopWriter =
     gemini &&
-    startCommentaryWriter({
+    startWriter({
       pool,
       gemini,
       book: commentary,
+      summaries,
       position: () => store.position(firstMatch),
       pauseMs: commentaryPauseMs,
     });

@@ -2,6 +2,7 @@
 import type pg from 'pg';
 import type { BallMessage, Delivery } from '../../../shared/messages.ts';
 import type { CommentaryBook } from '../ai/commentary.ts';
+import type { SummaryBook } from '../ai/summary.ts';
 import { nextPosition, scriptForRun, type Position } from '../sim/schedule.ts';
 import { scorePredictions } from './predictions.ts';
 import type { Scripts } from './scripts.ts';
@@ -19,14 +20,16 @@ export class BallStore {
   private readonly scripts: Scripts;
   private readonly scriptIds: number[];
   private readonly commentary: CommentaryBook;
+  private readonly summaries: SummaryBook;
   /** Finishes when every read asked for so far is done. */
   private lastRead: Promise<unknown> = Promise.resolve();
 
-  constructor(pool: pg.Pool, scripts: Scripts, commentary: CommentaryBook) {
+  constructor(pool: pg.Pool, scripts: Scripts, commentary: CommentaryBook, summaries: SummaryBook) {
     this.pool = pool;
     this.scripts = scripts;
     this.scriptIds = [...scripts.keys()];
     this.commentary = commentary;
+    this.summaries = summaries;
   }
 
   async lastSeq(matchId: string): Promise<number> {
@@ -140,6 +143,7 @@ export class BallStore {
   }
 
   private toMessage(matchId: string, row: BallRow): BallMessage {
+    const id = { scriptId: row.script_id, ballNo: row.ball_no };
     return {
       type: 'ball',
       seq: Number(row.seq),
@@ -147,7 +151,8 @@ export class BallStore {
       run: row.run,
       ...this.script(row.script_id)[row.ball_no - 1],
       ts: row.created_at.toISOString(),
-      commentary: this.commentary.lineFor({ scriptId: row.script_id, ballNo: row.ball_no }),
+      commentary: this.commentary.lineFor(id),
+      inningsSummary: this.summaries.after(id),
     };
   }
 }
