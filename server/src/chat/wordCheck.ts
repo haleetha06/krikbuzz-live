@@ -23,10 +23,10 @@ const WHOLE_WORDS = [
   // group), "panni" (having done), "potta" (if put), "kuthi" (jump) and "மயிர்" (hair).
   'mairu', 'mayiru', 'mayru', 'mairuda', 'mayiruda', 'mairandi', 'mayirandi',
   'punda', 'pundai', 'pundamavan', 'pundamavane', 'kenapunda', 'koothi', 'koodhi', 'kenakoothi',
-  'oombu', 'oombuda', 'oombi', 'ngotha', 'ngoththa', 'ongotha', 'ommala', 'ngommala', 'gommala', 'kandaroli',
-  'ookka', 'oolu',
+  'oombu', 'oombuda', 'oombi', 'ngotha', 'ngoththa', 'ongotha', 'ngommala', 'gommala', 'kandaroli',
+  'oolu',
   'மயிரு', 'மயிறு', 'மசுரு', 'மயிராண்டி', 'புண்ட', 'கூதி', 'ஊம்பி', 'ஓத்தா', 'ங்கோத்தா', 'ஙோத்தா',
-  'ஒம்மால', 'ங்கொம்மால', 'ஙொம்மால', 'ங்கொம்மா', 'ஓழு', 'வேசி',
+  'ங்கொம்மால', 'ஙொம்மால', 'ங்கொம்மா', 'ஓழு', 'வேசி',
 ];
 
 /** Blocked only when aimed at someone: "you idiot" is abuse, "an idiotic shot" is not. */
@@ -39,17 +39,23 @@ const PHRASES = [
   /\bi hate (you|u)\b/,
   /\bteri (ma+|behe?n) k[aio]\b/,
   /\b(behe?n|bhen) ke l[ao]u?d[ae]\b/,
-  // Tamil: "poda naaye" (get lost, you dog). On its own, "naaye" can be Hindi for "new", and
-  // "நாயே வந்துச்சு" means that even a dog came.
-  /\b(po+da|po+di|va+da|de+i|theru|sori) na+y[ea]y?\b/,
-  /\b(po+da|po+di|sori) na+[iy]\b/,
-  tamil('(^| )(போடா|போடி|போ|வாடா|டேய்|அடேய்|தெரு|சொறி) நாயே( |$)'),
-  tamil('(^| )(போடா|போடி|சொறி) நாய்( |$)'),
+  // Tamil: "poda naaye" (get lost, you dog). On its own, "naaye" can be Hindi for "new".
+  /\b(po+da|po+di|va{2,}da) na+y[ea]y?\b/,
+  tamil('(^| )(போடா|போடி|போ|வாடா) நாயே( |$)'),
+  tamil('(^| )(போடா|போடி) நாய்( |$)'),
   tamil('^நாயே( (போடா|போடி|டா))?$'),
-  // These only count at the end, because "dei naai vandhuduchu" means that a dog came, and
-  // "panni" (pig) is also "having done".
+  // "poda" is also "to bowl", as in "over poda", so here it has to start the message.
+  /^(de+i )?(po+da|po+di) na+[iy]\b/,
+  // These count only at the end of a message. "dei naai vandhuduchu" means that a dog came,
+  // "theru naai" is a street dog, and "panni" (pig) is also "having done".
+  /\b(de+i|theru|sori) na+y[ea]y?( da| di)?$/,
   /\b(po+da|po+di|de+i|sori) (na+[iy]|pan+i)( da| di)?$/,
+  tamil('(^| )(டேய்|அடேய்|தெரு|சொறி) நாயே( டா| டி)?$'),
   tamil('(^| )(போடா|போடி|டேய்|சொறி) (நாய்|பன்னி)( டா| டி)?$'),
+  // "ookka paduthunga" is "encourage them", and "ommala mudiyum" is "you can do it".
+  /\bo{2,}k{2,}a+( da| di)?$/,
+  /\bo+m{2,}a+la+\b(?! mudi)/,
+  tamil('(^| )ஒம்மால(?! முடி)( |$)'),
 ];
 
 const LOOKALIKES: Record<string, string> = {

@@ -30,6 +30,7 @@ describe('the word check', () => {
     'மயிரு', 'போடா மயிரு', 'புண்டை', 'டேய் புண்ட', 'தேவிடியா பையா', 'தேவடியாபயலே', 'கூதி', 'ஊம்புடா', 'ஓத்தா', 'போடா நாயே',
     'டேய் நாயே', 'நாயே', 'நாயே போடா', 'வாடா நாயே', 'போடா நாய்', 'போடா பன்னி', 'டேய் பன்னி டா', 'ங்கொம்மா', 'ஓழு',
     'poda naai', 'Poda naai unakku enna theriyum', 'dei naai', 'dei panni', 'poda panni da', 'sori naai', 'ookka', 'oolu', 'gommala',
+    'ookka da', 'dei ommala', 'ஒம்மால', 'theru naaye da', 'dei naaye', 'dei poda naai unakku enna theriyum', 'vaada naaye',
   ])('blocks %j', (text) => expect(hasAbusiveWords(text)).toBe(true));
 
   it.each([
@@ -46,6 +47,9 @@ describe('the word check', () => {
     'நாயே வந்துச்சு மைதானத்துல', 'டேய் நாய் வந்துடுச்சு', 'தெரு நாய் உள்ள வந்துச்சு', 'ஊக்கம் கொடுங்க', 'ஒழுங்கா ஆடு', 'உங்கம்மா நலமா',
     'dei naai ground kulla vandhuduchu', 'theru naai ground la', 'dei panni mudi da', 'over poda panni win pannanga',
     'nalla panni', 'ookkam kudunga', 'oolal', 'oolong tea', 'kommala', 'ungomma nalama',
+    'team-a ookka paduthunga', 'ookka parisu', 'ommala mudiyum da', 'ஒம்மால முடியும்', 'over poda naai vandhuduchu', 'vada naaye saaptuchu',
+    'theru naaye ground-ku vandhuduchu', 'தெரு நாயே மைதானத்துல ஓடுது', 'sori naai onnu ground la irukku', 'சொறி நாய் ஒன்னு ground-ல இருக்கு',
+    'dei naaye ground kulla vandhuduchu', 'டேய் நாயே வந்துச்சு', 'ellarum koodi aadunga', 'ஏழு ரன் வேணும்', 'கூடி ஆடுங்க',
   ])('allows %j', (text) => expect(hasAbusiveWords(text)).toBe(false));
 
   // Sign-up names go through the same check.
