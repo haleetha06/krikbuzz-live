@@ -82,6 +82,7 @@ Two separate parts, so that an old score can never pass for a live one:
 - Passwords are stored as scrypt hashes, each with its own random salt. They are hashed one at a time, so a rush of log-ins cannot take the processor away from the live feed.
 - A login token holds only the user's id. The server reads the role from the database on every request, so changing the token cannot make someone an admin.
 - Ten wrong passwords for one email block it for 15 minutes. Only wrong ones count, so logging in often never blocks anyone. The cost is that a stranger who knows an email can block its owner for a while.
+- A failed log-in says "Wrong email or password" whether or not the account exists, and takes as long either way. The app then offers to sign up with the same email. Sign-up does have to say when an email is taken, so this slows down guessing who has an account but cannot stop it.
 - One address can send 6,000 requests a minute. Fans can share the address of one of Render's proxies, so the server counts by the fan's own address, which Cloudflare puts in the `CF-Connecting-IP` header.
 - The app keeps the token in the browser's `localStorage`. A script injected into the page could read it, so the app never inserts text from fans as HTML. An `HttpOnly` cookie would hide it from scripts, but the API has to accept a Bearer token.
 - Sign-up always creates a fan. The one admin comes from the server's settings.

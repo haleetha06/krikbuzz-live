@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import type { AuthResponse, User } from '../../../shared/api.ts';
 import { ApiError, callApi } from '../api.ts';
 import { AuthDialog } from './AuthDialog.tsx';
@@ -45,11 +45,25 @@ function save(auth: AuthResponse | null): void {
 export function SessionProvider({ children }: { children: ReactNode }) {
   const [auth, setAuth] = useState(readSaved);
   const [isAsking, setIsAsking] = useState(false);
+  /** True from when the server refuses the token until the next log-in. */
+  const [hasExpired, setHasExpired] = useState(false);
   const token = auth?.token;
 
   const change = useCallback((next: AuthResponse | null) => {
     save(next);
     setAuth(next);
+    setHasExpired(false);
+  }, []);
+
+  // Logging in or out in one tab does the same in the others. A null key means all was cleared.
+  useEffect(() => {
+    const follow = ({ key }: StorageEvent) => {
+      if (key !== STORAGE_KEY && key !== null) return;
+      setAuth(readSaved());
+      setHasExpired(false);
+    };
+    window.addEventListener('storage', follow);
+    return () => window.removeEventListener('storage', follow);
   }, []);
 
   const callAsFan = useCallback(
@@ -59,6 +73,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       } catch (error) {
         if (error instanceof ApiError && error.status === 401) {
           change(null);
+          setHasExpired(true);
           // Ask only when the fan has just tried to do something. A page that is still loading
           // must not cover the score with a log-in window.
           if (body !== undefined) setIsAsking(true);
@@ -83,7 +98,9 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   return (
     <SessionContext value={session}>
       {children}
-      {isAsking && <AuthDialog onDone={change} onClose={() => setIsAsking(false)} />}
+      {isAsking && (
+        <AuthDialog hasExpired={hasExpired} onDone={change} onClose={() => setIsAsking(false)} />
+      )}
     </SessionContext>
   );
 }

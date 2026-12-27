@@ -28,6 +28,8 @@ const signupSchema = z.object({
     .trim()
     .min(1, 'Enter your name')
     .max(50, 'Use at most 50 characters')
+    // Invisible characters alone would make a nameless fan, and the database refuses a zero byte.
+    .refine((name) => /[^\p{C}\p{Z}\p{M}]/u.test(name) && !/\p{Cc}/u.test(name), 'Enter your name')
     // Other fans see this name beside every chat message.
     .refine((name) => !hasAbusiveWords(name), 'Choose a different name'),
 });
@@ -72,7 +74,8 @@ export function authRoutes(users: UserStore, tokens: Tokens): Router {
     refuseIfBlocked();
     if (!found || !matches) {
       loginLimit.recordWrong(input.email);
-      // The same answer for both, so nobody can find out who has an account.
+      // The same answer for both, so guessing here never shows who has an account.
+      // The app offers to sign up beside it.
       throw new HttpError(401, 'Wrong email or password');
     }
 
