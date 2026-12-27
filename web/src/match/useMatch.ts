@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { BallsResponse, Match, MatchesResponse } from '../../../shared/api.ts';
-import type { BallMessage } from '../../../shared/messages.ts';
+import type { BallMessage, ClientMessage } from '../../../shared/messages.ts';
 import { callApi } from '../api.ts';
 import { MatchConnection, type OtherMessage } from './connection.ts';
 import { readScorecard, saveScorecard } from './savedScorecard.ts';
@@ -42,6 +42,7 @@ export function useMatch(matchId: string) {
   const [state, setState] = useState(EMPTY);
   const [attempt, setAttempt] = useState(1);
   const listeners = useRef(new Set<(message: OtherMessage) => void>());
+  const current = useRef<MatchConnection | null>(null);
 
   // Runs when the page opens, and again after "Try again".
   useEffect(() => {
@@ -79,6 +80,7 @@ export function useMatch(matchId: string) {
         onLive: (isLive) =>
           update((old) => ({ isLive, liveCount: old.liveCount + (isLive ? 1 : 0) })),
       });
+      current.current = connection;
       connection.start();
     }
 
@@ -146,7 +148,10 @@ export function useMatch(matchId: string) {
     return () => void listeners.current.delete(listener);
   }, []);
 
-  return { ...state, retry, dismissMissed, subscribe };
+  /** Sends to the server on the same connection as the balls, if we are connected. */
+  const send = useCallback((message: ClientMessage) => current.current?.send(message), []);
+
+  return { ...state, retry, dismissMissed, subscribe, send };
 }
 
 export type LiveMatch = ReturnType<typeof useMatch>;

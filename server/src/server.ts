@@ -12,10 +12,12 @@ import { createApp } from './app.ts';
 import { Tokens } from './auth/tokens.ts';
 import { BallStore } from './db/balls.ts';
 import { PredictionStore } from './db/predictions.ts';
+import { RoomStore } from './db/rooms.ts';
 import { loadScripts } from './db/scripts.ts';
 import { UserStore } from './db/users.ts';
 import { MatchHub } from './realtime/hub.ts';
 import { LiveLeaderboard } from './realtime/liveLeaderboard.ts';
+import { RoomHub } from './realtime/roomHub.ts';
 import { attachSocketServer } from './realtime/socketServer.ts';
 import { startMatchLoop } from './sim/loop.ts';
 
@@ -58,10 +60,14 @@ export async function startServer(options: {
   }
 
   const tokens = new Tokens(jwtSecret);
+  const rooms = new RoomStore(pool);
+  const roomHub = new RoomHub(rooms, tokens);
   const server = createServer(
-    createApp({ pool, store, hubs, users, tokens, gemini, predictions, leaderboards }),
+    createApp({
+      pool, store, hubs, users, tokens, gemini, predictions, leaderboards, rooms, roomHub,
+    }),
   );
-  const sockets = attachSocketServer(server, hubs);
+  const sockets = attachSocketServer(server, hubs, roomHub);
   const stopLoops = [...hubs.values()].map((hub) =>
     startMatchLoop({ pool, hub, ballIntervalMs }),
   );

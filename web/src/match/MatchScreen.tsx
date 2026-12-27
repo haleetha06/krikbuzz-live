@@ -2,6 +2,7 @@ import * as Tabs from '@radix-ui/react-tabs';
 import { lazy, Suspense, useCallback, useEffect, useMemo, useState, type FocusEvent } from 'react';
 import { toast, Toaster } from 'sonner';
 import { useSession } from '../account/session.tsx';
+import { EVERYONE } from '../tabs/chatPlace.ts';
 import { LoadProblem } from '../tabs/LoadProblem.tsx';
 import { SoundButton } from '../sound/SoundButton.tsx';
 import { useSound } from '../sound/useSound.ts';
@@ -48,6 +49,8 @@ export function MatchScreen({ matchId }: { matchId: string }) {
   const isWide = useIsWide();
   const [chosenTab, setTab] = useState<Tab>('live');
   const [closedResult, setClosedResult] = useState(0);
+  /** Kept here, so a fan who looks at another tab comes back to the same chat room. */
+  const [chatPlace, setChatPlace] = useState(EVERYONE);
   const openPredict = useCallback(() => setTab('predict'), []);
 
   const cheering = cheeringFor(choice, lastBall);
@@ -126,7 +129,9 @@ export function MatchScreen({ matchId }: { matchId: string }) {
                 <p className="quiet">Predictions open when the match has loaded.</p>
               ))}
             {tab === 'leaders' && <LeadersTab matchId={matchId} live={live} />}
-            {tab === 'chat' && <ChatTab matchId={matchId} live={live} />}
+            {tab === 'chat' && (
+              <ChatTab matchId={matchId} live={live} place={chatPlace} onPlace={setChatPlace} />
+            )}
             {tab === 'ask' && <AskTab matchId={matchId} />}
           </Suspense>
         </Tabs.Content>

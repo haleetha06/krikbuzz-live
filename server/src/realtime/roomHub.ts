@@ -1,0 +1,68 @@
+// Sends a room's messages to the members who have it open, and to nobody else.
+import type { WebSocket } from 'ws';
+import type { RoomChatEvent, RoomMessage, RoomReadyEvent } from '../../../shared/messages.ts';
+import type { Tokens } from '../auth/tokens.ts';
+import { ChatLimit } from '../chat/chatLimit.ts';
+import { isRoomId, type RoomStore } from '../db/rooms.ts';
+import { sendOrCutOff } from './hub.ts';
+
+interface Watcher {
+  roomId: string;
+  userId: string;
+  /** False until the database has said that this fan is a member. */
+  isReady: boolean;
+}
+
+export class RoomHub {
+  private readonly rooms: Pick<RoomStore, 'isMember'>;
+  private readonly tokens: Pick<Tokens, 'read'>;
+  /** The one room each connection has open. */
+  private readonly watchers = new Map<WebSocket, Watcher>();
+  /** Opening a room asks the database, so one fan can't do it without end. */
+  private readonly limit = new ChatLimit(30, 10_000);
+
+  constructor(rooms: Pick<RoomStore, 'isMember'>, tokens: Pick<Tokens, 'read'>) {
+    this.rooms = rooms;
+    this.tokens = tokens;
+  }
+
+  /** Opens a room on this connection in place of the last one. Without a room, only closes that. */
+  async watch(socket: WebSocket, request: object): Promise<void> {
+    this.watchers.delete(socket);
+    const { roomId, token } = request as { roomId?: unknown; token?: unknown };
+    if (!isRoomId(roomId) || typeof token !== 'string') return;
+    const userId = this.tokens.read(token);
+    if (!userId || this.limit.waitMs(userId) > 0) return;
+
+    // Listed before we ask, so that leaving the room in the meantime still takes it off.
+    const watcher: Watcher = { roomId, userId, isReady: false };
+    this.watchers.set(socket, watcher);
+
+    const isMember = await this.rooms.isMember(roomId, userId);
+    if (this.watchers.get(socket) !== watcher) return; // Left, or opened another room.
+    if (!isMember) return void this.watchers.delete(socket);
+    watcher.isReady = true;
+    const ready: RoomReadyEvent = { type: 'room-ready', roomId };
+    socket.send(JSON.stringify(ready));
+  }
+
+  /** Call this when the connection has ended. */
+  close(socket: WebSocket): void {
+    this.watchers.delete(socket);
+  }
+
+  send(message: RoomMessage): void {
+    const event: RoomChatEvent = { type: 'room-chat', message };
+    const text = JSON.stringify(event);
+    for (const [socket, { roomId, isReady }] of this.watchers) {
+      if (isReady && roomId === message.roomId) sendOrCutOff(socket, text);
+    }
+  }
+
+  /** Call this once the fan is no longer a member. It covers all their phones and tabs. */
+  remove(roomId: string, userId: string): void {
+    for (const [socket, watcher] of this.watchers) {
+      if (watcher.roomId === roomId && watcher.userId === userId) this.watchers.delete(socket);
+    }
+  }
+}
