@@ -2,6 +2,8 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState, t
 import type { AuthResponse, User } from '../../../shared/api.ts';
 import { ApiError, callApi } from '../api.ts';
 import { AuthDialog } from './AuthDialog.tsx';
+import { confirmEmail, offerToConfirm } from './confirmEmail.ts';
+import { confirmToken, resetToken } from './emailLink.ts';
 
 const STORAGE_KEY = 'krikbuzz.session';
 
@@ -44,7 +46,9 @@ function save(auth: AuthResponse | null): void {
 /** Remembers who is logged in. The server still checks the token and the role on every request. */
 export function SessionProvider({ children }: { children: ReactNode }) {
   const [auth, setAuth] = useState(readSaved);
-  const [isAsking, setIsAsking] = useState(false);
+  const [isAsking, setIsAsking] = useState(resetToken !== null);
+  /** Only the first window is for the new password. Later ones are for logging in. */
+  const [openedToReset, setOpenedToReset] = useState(resetToken !== null);
   /** True from when the server refuses the token until the next log-in. */
   const [hasExpired, setHasExpired] = useState(false);
   const token = auth?.token;
@@ -54,6 +58,15 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     setAuth(next);
     setHasExpired(false);
   }, []);
+
+  useEffect(() => {
+    if (confirmToken) void confirmEmail(confirmToken);
+  }, []);
+
+  function finishLogIn(next: AuthResponse) {
+    change(next);
+    void offerToConfirm(next.token);
+  }
 
   // Logging in or out in one tab does the same in the others. A null key means all was cleared.
   useEffect(() => {
@@ -99,7 +112,15 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     <SessionContext value={session}>
       {children}
       {isAsking && (
-        <AuthDialog hasExpired={hasExpired} onDone={change} onClose={() => setIsAsking(false)} />
+        <AuthDialog
+          hasExpired={hasExpired}
+          resetToken={openedToReset ? resetToken : null}
+          onDone={finishLogIn}
+          onClose={() => {
+            setIsAsking(false);
+            setOpenedToReset(false);
+          }}
+        />
       )}
     </SessionContext>
   );

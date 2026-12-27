@@ -23,3 +23,7 @@ services:
         sync: false
       - key: GEMINI_API_KEY
         sync: false
+      - key: EMAIL_SCRIPT_URL
+        sync: false
+      - key: EMAIL_SCRIPT_SECRET
+        sync: false

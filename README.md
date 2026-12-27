@@ -61,6 +61,11 @@ While changing code, run `npm run dev:server` and `npm run dev:web` in two termi
 | `GET /api/health` | `{"status":"ok"}` |
 | `POST /api/auth/signup` `{email,password,name}` | 201 `{"token","user"}`. 400 if something is missing, 409 if the email is taken. |
 | `POST /api/auth/login` `{email,password}` | `{"token","user"}`. 401 if wrong, 429 after 10 wrong passwords in 15 minutes. |
+| `GET /api/auth/email` | `{"canSend","isConfirmed"}`: whether the app can offer the emails below, and whether yours is confirmed (null without a login). |
+| `POST /api/auth/forgot` `{email}` | 202 `{"sent":true}`, the same whether or not the account exists. 429 after 10 in an hour, 503 if emails can't be sent. |
+| `POST /api/auth/reset` `{token,password}` | `{"changed":true}` with the token from that email. 400 if it is old or was used. |
+| `POST /api/auth/confirm/send` | 202 `{"sent":true}`. Emails you a link that confirms your address. Needs a login. |
+| `POST /api/auth/confirm` `{token}` | `{"confirmed":true}` with the token from that email. |
 | `GET /api/matches` | `{"matches":[...]}`, each with its newest ball and score |
 | `GET /api/matches/:id/balls?since=<seq>` | `{"balls":[...]}`, every ball after `seq` |
 | `WS /ws?matchId=<id>&since=<seq>` | Every ball after `seq`, then each new ball as it happens |
@@ -177,5 +182,15 @@ In PowerShell, set the address first with `$env:LIVE_URL = 'https://example.com'
 | `DATABASE_CA_CERT` | On Supabase, **Database Settings > SSL Configuration**. Download the certificate, open it in a text editor, and copy everything, including the `BEGIN` and `END` lines. |
 | `GEMINI_API_KEY` | Optional. A free key from [Google AI Studio](https://aistudio.google.com/apikey), in a project with no billing. |
 | `ADMIN_EMAIL`, `ADMIN_PASSWORD` | Your choice. Use a long password that you use nowhere else. |
+| `EMAIL_SCRIPT_URL`, `EMAIL_SCRIPT_SECRET` | Optional. See below. |
+
+**Emails for "Forgot password?"** come from a Gmail account through a small Google Apps Script, because Render's free plan blocks email ports. It is free, for up to 100 emails a day. Everyone who gets one sees that address.
+
+1. On [script.google.com](https://script.google.com), make a project with the code in `server/email-script/Code.gs`.
+2. Make a secret with `node -e "console.log(crypto.randomBytes(32).toString('hex'))"`. Save it under **Project Settings > Script Properties** as `SECRET`.
+3. **Deploy > New deployment > Web app**, with **Execute as: Me** and **Who has access: Anyone**.
+4. Give Render the web app's URL and the same secret. Without them the app doesn't offer these emails, and everything else works.
+
+**Known limit:** the app offers to confirm an email but never requires it, so an unconfirmed address may not be the fan's own.
 
 The server refuses to start with a database on another machine unless it has the certificate. It makes the connection encrypted and proves the database is the real one.

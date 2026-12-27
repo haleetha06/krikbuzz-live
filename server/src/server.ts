@@ -9,6 +9,7 @@ import { SummaryBook } from './ai/summary.ts';
 import { loadSummaries } from './ai/summaryWriter.ts';
 import type { Gemini } from './ai/gemini.ts';
 import { createApp } from './app.ts';
+import type { Mailer } from './auth/mailer.ts';
 import { Tokens } from './auth/tokens.ts';
 import { BallStore } from './db/balls.ts';
 import { PredictionStore } from './db/predictions.ts';
@@ -33,9 +34,14 @@ export async function startServer(options: {
   jwtSecret: string;
   /** Left out when there is no API key. Everything still works without it. */
   gemini?: Gemini;
+  /** Left out when no email script is set up. */
+  mailer?: Mailer;
+  /** For the links in emails. */
+  appUrl?: string;
   commentaryPauseMs?: number;
 }): Promise<RunningServer> {
   const { pool, port, ballIntervalMs, jwtSecret, gemini, commentaryPauseMs } = options;
+  const { mailer, appUrl = `http://localhost:${port}` } = options;
   const scripts = await loadScripts(pool);
   const commentary = new CommentaryBook(scripts);
   await loadCommentary(pool, commentary);
@@ -61,10 +67,11 @@ export async function startServer(options: {
 
   const tokens = new Tokens(jwtSecret);
   const rooms = new RoomStore(pool);
-  const roomHub = new RoomHub(rooms, tokens);
+  const roomHub = new RoomHub(rooms, tokens, users);
   const server = createServer(
     createApp({
       pool, store, hubs, users, tokens, gemini, predictions, leaderboards, rooms, roomHub,
+      mailer, appUrl,
     }),
   );
   const sockets = attachSocketServer(server, hubs, roomHub);

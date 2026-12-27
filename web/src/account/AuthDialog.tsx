@@ -1,18 +1,43 @@
 import { useEffect, useRef, useState, type ComponentProps, type FormEvent } from 'react';
-import type { AuthResponse } from '../../../shared/api.ts';
+import type { AccountEmailResponse, AuthResponse } from '../../../shared/api.ts';
 import { ApiError, callApi, errorText } from '../api.ts';
 import { TeamButtons } from '../team/TeamPicker.tsx';
 
 interface Props {
   /** The last log-in ran out, so say why the fan has to do it again. */
   hasExpired: boolean;
+  /** From the link in a "forgot password" email. */
+  resetToken: string | null;
   onDone(auth: AuthResponse): void;
   onClose(): void;
 }
 
-/** Sign up and log in. The server checks every field, and its messages appear beside them. */
-export function AuthDialog({ hasExpired, onDone, onClose }: Props) {
-  const [isSigningUp, setIsSigningUp] = useState(false);
+type View = 'log in' | 'sign up' | 'forgot' | 'reset';
+
+const TITLES: Record<View, string> = {
+  'log in': 'Log in',
+  'sign up': 'Sign up',
+  forgot: 'Forgot password',
+  reset: 'Choose a new password',
+};
+const BUTTONS = { ...TITLES, forgot: 'Send me a link', reset: 'Save password' };
+const PATHS: Record<View, string> = {
+  'log in': '/api/auth/login',
+  'sign up': '/api/auth/signup',
+  forgot: '/api/auth/forgot',
+  reset: '/api/auth/reset',
+};
+const ABOUT = 'Predict overs, join the chat and ask about the match. Your points stay with your account.';
+const ABOUT_FORGOT = 'We’ll email you a link to choose a new one.';
+const ABOUT_RESET = 'Every device that is logged in with the old one will be logged out.';
+const RAN_OUT = 'You were logged out because your last log-in ran out. Your points are safe.';
+
+/** Sign up, log in and choose a new password. The server checks every field, and its messages appear beside them. */
+export function AuthDialog({ hasExpired, resetToken, onDone, onClose }: Props) {
+  const [view, setView] = useState<View>(resetToken ? 'reset' : 'log in');
+  const [text, setText] = useState(resetToken ? ABOUT_RESET : hasExpired ? RAN_OUT : ABOUT);
+  /** False until the server says that it can send emails, so we never offer what won't come. */
+  const [canSendEmail, setCanSendEmail] = useState(false);
   const [isSending, setIsSending] = useState(false);
   const [error, setError] = useState<unknown>(null);
   /** Kept here, because the name's box goes away while the fan looks at the log-in form. */
@@ -24,20 +49,28 @@ export function AuthDialog({ hasExpired, onDone, onClose }: Props) {
   // The browser's own dialog keeps the keyboard inside it and closes on Escape.
   useEffect(() => dialog.current?.showModal(), []);
 
-  function switchForm() {
-    setIsSigningUp(!isSigningUp);
+  useEffect(() => {
+    callApi<AccountEmailResponse>('/api/auth/email').then(
+      ({ canSend }) => setCanSendEmail(canSend),
+      () => undefined, // Then "Forgot password?" stays away, and the rest still works.
+    );
+  }, []);
+
+  function show(next: View, says = ABOUT) {
+    setView(next);
+    setText(says);
     setError(null);
   }
 
   // After changing form, go to the first box that still needs something. The button that was
   // pressed may be gone, and a screen reader would lose its place.
-  const shownForm = useRef(isSigningUp);
+  const lastView = useRef(view);
   useEffect(() => {
-    if (shownForm.current === isSigningUp) return;
-    shownForm.current = isSigningUp;
+    if (lastView.current === view) return;
+    lastView.current = view;
     const boxes = [...form.current!.querySelectorAll('input')];
     (boxes.find((box) => !box.value) ?? boxes.at(-1))?.focus();
-  }, [isSigningUp]);
+  }, [view]);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -46,29 +79,35 @@ export function AuthDialog({ hasExpired, onDone, onClose }: Props) {
     setIsPasswordShown(false); // So no browser saves it as ordinary text.
     setError(null);
     try {
-      const path = isSigningUp ? '/api/auth/signup' : '/api/auth/login';
-      onDone(await callApi<AuthResponse>(path, { body: values }));
-      dialog.current?.close();
+      const answer = await callApi<unknown>(PATHS[view], {
+        body: view === 'reset' ? { ...values, token: resetToken } : values,
+      });
+      if (view === 'forgot') {
+        setText(`If ${String(values.email)} has an account, a link is on its way. It works for 30 minutes. Look in spam too.`);
+      } else if (view === 'reset') {
+        show('log in', 'Your new password is saved. Log in with it.');
+      } else {
+        onDone(answer as AuthResponse);
+        return dialog.current?.close();
+      }
     } catch (problem) {
       setError(problem);
-      setIsSending(false);
     }
+    setIsSending(false);
   }
 
   const fields = error instanceof ApiError ? error.fields : {};
   const hasFieldErrors = Object.keys(fields).length > 0;
   const status = error instanceof ApiError ? error.status : null;
-  const title = isSigningUp ? 'Sign up' : 'Log in';
+  const isSigningUp = view === 'sign up';
+  /** A token problem has no box to stand beside. */
+  const isOldLink = view === 'reset' && status === 400 && !fields.password;
 
   return (
     <dialog ref={dialog} className="auth" aria-labelledby="auth-title" onClose={onClose}>
       <form ref={form} onSubmit={submit} noValidate>
-        <h2 id="auth-title">{title}</h2>
-        <p>
-          {hasExpired
-            ? 'You were logged out because your last log-in ran out. Your points are safe.'
-            : 'Predict overs, join the chat and ask about the match. Your points stay with your account.'}
-        </p>
+        <h2 id="auth-title">{TITLES[view]}</h2>
+        <p role="status">{text}</p>
 
         {isSigningUp && (
           <Field
@@ -80,35 +119,46 @@ export function AuthDialog({ hasExpired, onDone, onClose }: Props) {
             error={fields.name}
           />
         )}
-        <Field name="email" label="Email" type="email" autoComplete="username" error={fields.email} />
+        {view !== 'reset' && (
+          <Field name="email" label="Email" type="email" autoComplete="username" error={fields.email} />
+        )}
         {isSigningUp && status === 409 && (
           <p>
             Is it yours?{' '}
-            <button type="button" className="text-button" onClick={switchForm}>
+            <button type="button" className="text-button" onClick={() => show('log in')}>
               Log in with this email
             </button>
           </p>
         )}
-        <Field
-          name="password"
-          label="Password"
-          type={isPasswordShown ? 'text' : 'password'}
-          autoComplete={isSigningUp ? 'new-password' : 'current-password'}
-          autoCapitalize="none"
-          autoCorrect="off"
-          spellCheck={false}
-          error={fields.password}
-        >
-          <button
-            type="button"
-            className="text-button"
-            // Keeps the cursor in the box, so a phone's keyboard stays open.
-            onMouseDown={(event) => event.preventDefault()}
-            onClick={() => setIsPasswordShown(!isPasswordShown)}
+        {view !== 'forgot' && (
+          <Field
+            name="password"
+            label="Password"
+            type={isPasswordShown ? 'text' : 'password'}
+            autoComplete={view === 'log in' ? 'current-password' : 'new-password'}
+            autoCapitalize="none"
+            autoCorrect="off"
+            spellCheck={false}
+            error={fields.password}
           >
-            {isPasswordShown ? 'Hide password' : 'Show password'}
-          </button>
-        </Field>
+            <button
+              type="button"
+              className="text-button"
+              // Keeps the cursor in the box, so a phone's keyboard stays open.
+              onMouseDown={(event) => event.preventDefault()}
+              onClick={() => setIsPasswordShown(!isPasswordShown)}
+            >
+              {isPasswordShown ? 'Hide password' : 'Show password'}
+            </button>
+          </Field>
+        )}
+        {canSendEmail && (view === 'log in' || isOldLink) && (
+          <p>
+            <button type="button" className="text-button" disabled={isSending} onClick={() => show('forgot', ABOUT_FORGOT)}>
+              {isOldLink ? 'Send a new link' : 'Forgot password?'}
+            </button>
+          </p>
+        )}
 
         {isSigningUp && (
           <div className="field">
@@ -117,25 +167,25 @@ export function AuthDialog({ hasExpired, onDone, onClose }: Props) {
           </div>
         )}
 
-        {error !== null && !hasFieldErrors && (
+        {error !== null && (!hasFieldErrors || isOldLink) && (
           <p className="problem" role="alert">{errorText(error)}</p>
         )}
         {/* The server never says whether an email has an account, so this shows either way. */}
-        {!isSigningUp && status === 401 && (
+        {view === 'log in' && status === 401 && (
           <p>
             New here?{' '}
-            <button type="button" className="text-button" onClick={switchForm}>
+            <button type="button" className="text-button" onClick={() => show('sign up')}>
               Sign up with this email
             </button>
           </p>
         )}
 
         <button type="submit" className="main-button" disabled={isSending}>
-          {isSending ? 'One moment…' : title}
+          {isSending ? 'One moment…' : BUTTONS[view]}
         </button>
         <div className="choices">
-          <button type="button" className="text-button" disabled={isSending} onClick={switchForm}>
-            {isSigningUp ? 'I have an account' : 'Create an account'}
+          <button type="button" className="text-button" disabled={isSending} onClick={() => show(view === 'log in' ? 'sign up' : 'log in')}>
+            {view === 'log in' ? 'Create an account' : isSigningUp ? 'I have an account' : 'Back to log in'}
           </button>
           <button type="button" className="text-button" onClick={() => dialog.current?.close()}>
             Not now
