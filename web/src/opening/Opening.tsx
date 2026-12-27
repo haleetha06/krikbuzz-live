@@ -2,11 +2,10 @@ import { useEffect, useRef, useState } from 'react';
 import { confirmToken, resetToken } from '../account/emailLink.ts';
 import { CRACKS, JOINS, PIECES } from './cracks.ts';
 import './opening.css';
-import { FLIGHT_SECONDS, Signature } from './signature.ts';
+import { Signature } from './signature.ts';
 
-/** When the bat meets the ball, in ms. opening.css has the same times. */
-const HIT_AT = 250;
-const GLASS_AT = HIT_AT + FLIGHT_SECONDS * 1000;
+/** When the ball reaches the glass, in ms. opening.css has the same times. */
+const GLASS_AT = 650;
 /** From the cracked glass to nothing left of it. */
 const CLEAR_MS = 750;
 
@@ -25,7 +24,7 @@ function shouldPlay(): boolean {
 
 /**
  * The app opens with a bat hitting the ball at the screen, which cracks. It is only a drawing on
- * top: the match loads and goes live under it, and the score stays in front of the dark part.
+ * top: the match loads and goes live under it, and the score stays in front of all of it.
  * From the crack on, taps go through to the app.
  */
 export function Opening() {
@@ -52,18 +51,16 @@ export function Opening() {
       const timer = setTimeout(() => setStep('over'), CLEAR_MS);
       return () => clearTimeout(timer);
     }
-    const hit = setTimeout(() => signature.current?.playAll(), HIT_AT);
     const glass = setTimeout(() => setStep('cracked'), GLASS_AT);
     window.addEventListener('keydown', skip);
     return () => {
-      clearTimeout(hit);
       clearTimeout(glass);
       window.removeEventListener('keydown', skip);
     };
   }, [step]);
 
   function skip() {
-    signature.current?.playGlass();
+    signature.current?.play();
     setStep('cracked');
   }
 
