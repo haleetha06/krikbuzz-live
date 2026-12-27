@@ -92,6 +92,32 @@ export interface ChatEvent {
   message: ChatMessage;
 }
 
+/** One message in a chat room. It passed the same moderation as the public chat. */
+export interface RoomMessage extends Omit<ChatMessage, 'matchId'> {
+  roomId: string;
+}
+
+/** Sent only to members who have that room open. */
+export interface RoomChatEvent {
+  type: 'room-chat';
+  message: RoomMessage;
+}
+
+/** The answer to "watch-room". From now on this connection gets the room's new messages. */
+export interface RoomReadyEvent {
+  type: 'room-ready';
+  roomId: string;
+}
+
+/**
+ * What a client can send. Neither is needed to follow a match.
+ * "watch-room" opens one room at a time, and null closes it.
+ */
+export type ClientMessage =
+  | { type: 'ping' }
+  | { type: 'watch-room'; roomId: string; token: string }
+  | { type: 'watch-room'; roomId: null };
+
 /** Sent after an over is scored. */
 export interface LeaderboardMessage {
   type: 'leaderboard';
@@ -107,4 +133,6 @@ export type ServerMessage =
   | HistoryMessage
   | PongMessage
   | ChatEvent
+  | RoomChatEvent
+  | RoomReadyEvent
   | LeaderboardMessage;

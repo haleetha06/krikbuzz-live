@@ -46,7 +46,7 @@ While changing code, run `npm run dev:server` and `npm run dev:web` in two termi
 | `server/src/realtime` | Sends balls to fans and replays the ones they missed |
 | `server/migrations` | Database changes as plain SQL, run once each in name order |
 | `web/src/match` | The scoreboard, the ball feed, and the connection that keeps them live |
-| `web/src/tabs` | Predict, Leaders, Chat and Ask |
+| `web/src/tabs` | Predict, Leaders, Chat with its rooms, and Ask |
 | `web/src/team` | The fan's favourite team: picking it, and the celebrations and kind words |
 | `web/src/account` | Sign-up, log-in and who is logged in |
 | `shared` | Types used by both the server and the web app |
@@ -65,6 +65,11 @@ While changing code, run `npm run dev:server` and `npm run dev:web` in two termi
 | `POST /api/matches/:id/ask` `{question}` | `{"answer","answered","ballSeq"}`. `answered` is false when the match data can't answer. Needs a login. 429 after 30 questions in a minute. |
 | `GET /api/matches/:id/chat` | `{"messages":[...]}`, the newest 50, oldest first. No login needed. |
 | `POST /api/matches/:id/chat` `{text}` | 201 `{"message"}`. 400 if empty or over 300 characters, 401 without a token, 422 if abusive, 429 after 5 messages in 10 seconds. |
+| `GET /api/rooms` | `{"rooms":[{"id","name","code","team","members"}]}`, the rooms you are in. This and every room address below needs a login. |
+| `POST /api/rooms` `{name}` | 201 `{"room"}` with its new code. 422 for an abusive name, 409 if you are in 20 rooms, 429 after 5 new rooms in 10 minutes. |
+| `POST /api/rooms/join` `{code}` or `{team}` | `{"room"}`. 404 if no room has the code, 409 if you are in 20 rooms, 429 after 10 tries in a minute. |
+| `POST /api/rooms/:id/leave` | `{"left":true}` |
+| `GET` and `POST /api/rooms/:id/chat` | The same as the match chat, but 403 for anyone who is not a member. |
 | `POST /api/matches/:id/predictions` `{innings,over,bucket}` | 201 `{"prediction"}`. `bucket` is `0-5`, `6-10` or `11+`. 409 if the over has started or you already predicted it. Needs a login. |
 | `GET /api/matches/:id/predictions` | `{"predictions":[...]}`, your own newest 20. Needs a login. |
 | `GET /api/matches/:id/leaderboard` | `{"leaderboard":[{"rank","userId","name","points"}]}`, best first, up to 500. Send a token to get your own row too if you are further down. |
@@ -75,6 +80,15 @@ Send the token as `Authorization: Bearer <token>`. Everyone who signs up is a fa
 New chat messages reach every connected fan on the same WebSocket, as `{"type":"chat","message":{...}}`. Missed chat is not replayed, so the app loads the newest 50 again after it reconnects.
 
 **Known limit:** a new fan who connects to the WebSocket with `since=0` gets the newest 1,000 balls (about 40 minutes), because sending the whole history to everyone who opens the app would be slow. A `history` message sent first says `"truncated": true` when this happens. Any other `since` gets every ball after it, and the API returns the full history for `since=0`.
+
+## Chat rooms
+
+Beside the chat for everyone, a fan can make a room and share its 6-character code, join a friend's room with a code, or join the room for fans of their team. They can leave at any time, and the code still works for coming back.
+
+- **Only members can read or write.** The server checks it on every request. To get new messages live, the app sends `{"type":"watch-room","roomId","token"}` on the WebSocket it already has, and gets `{"type":"room-chat","message":{...}}`. A connection that never asks gets nothing about rooms.
+- **The same moderation** as the public chat. The limit of 5 messages in 10 seconds counts both together. Room names are checked with the word list only.
+
+**Known limits:** anyone with the code can join, and there is no way to remove a member. New members can read the room's newest 50 messages. The app does not show which rooms have unread messages. Anyone can join a team's room, because the team is a choice, not something we can check.
 
 ## Predictions
 
