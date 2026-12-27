@@ -163,14 +163,16 @@ export function MatchScreen({ matchId }: { matchId: string }) {
       </main>
       <Toaster position="bottom-center" duration={3500} offset={72} mobileOffset={TOAST_OFFSET} />
       {ad.isOn && lastBall && !isSaved && (
-        <AdBreak
-          ball={lastBall}
-          balls={balls}
-          isLost={liveCount > 0 && !isLive}
-          reaction={reaction}
-          spoken={spoken}
-          onClose={ad.stop}
-        />
+        <ErrorBoundary fallback={null}>
+          <AdBreak
+            ball={lastBall}
+            balls={balls}
+            isLost={liveCount > 0 && !isLive}
+            reaction={reaction}
+            spoken={spoken}
+            onClose={ad.stop}
+          />
+        </ErrorBoundary>
       )}
     </Tabs.Root>
   );

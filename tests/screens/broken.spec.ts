@@ -44,3 +44,26 @@ test('a win card that breaks leaves the score and the feed', async ({ page }) =>
   await expect(page.locator('.overs')).toContainText('0.1');
   await expect(page.locator('.ball').first()).toBeInViewport({ ratio: 1 });
 });
+
+test('an ad that breaks goes away, and leaves the score and the feed', async ({ page }) => {
+  await page.addInitScript(() => {
+    const { showModal } = HTMLDialogElement.prototype;
+    HTMLDialogElement.prototype.showModal = function () {
+      showModal.call(this); // The ad is on the screen when it breaks.
+      document.title = 'the ad opened';
+      throw new Error('Broken on purpose');
+    };
+  });
+  const { send } = await openAt(page, balls, balls[20]);
+  await page.getByRole('button', { name: 'See a demo ad' }).click();
+  await expect(page).toHaveTitle('the ad opened');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+
+  const next = balls[21];
+  send(next);
+  await expect(page.locator('.total')).toHaveText(`${next.score.runs}/${next.score.wickets}`);
+  await expect(page.locator('.ball').first()).toContainText(next.commentary.text);
+  // The page can be used again.
+  await page.getByRole('tab', { name: 'Ask' }).click();
+  await expect(page.getByRole('textbox')).toBeVisible();
+});
