@@ -4,7 +4,9 @@ A phone-first live match centre for **simulated** cricket matches. Every match, 
 
 A demo match never stops: a new ball every 2.5 seconds reaches every connected fan, with a line of commentary. Fans can predict the next over, climb a live leaderboard, talk in a moderated chat and "Ask the match".
 
-[ARCHITECTURE.md](ARCHITECTURE.md) explains how it works, what would break first with 100,000 fans, and what has not been measured yet.
+**Live app:** https://krikbuzz-live-s80p.onrender.com
+
+[ARCHITECTURE.md](ARCHITECTURE.md) explains how it works, what would break first with 100,000 fans, and what has and has not been measured. [Where AI was used](#where-ai-was-used) says what AI did in this project.
 
 ## Run it on your computer
 
@@ -52,7 +54,7 @@ While changing code, run `npm run dev:server` and `npm run dev:web` in two termi
 | `shared` | Types used by both the server and the web app |
 | `tests` | Automated tests |
 
-## API so far
+## API
 
 | Endpoint | Answer |
 | --- | --- |
@@ -116,6 +118,37 @@ The AI is Google's Gemini, on its free tier. Without a `GEMINI_API_KEY` the app 
 **Commentary.** The demo replays 8 simulated matches, so each ball needs only one line, ever. A background job sends Gemini 10 balls at a time, ahead of the match, with only the names and what happened. `ai/lineCheck.ts` then refuses a line that has another number, an unknown name, a different result, a shot or a place, and the ball keeps a line made by code. Good lines are kept in the database and in memory, so a ball never waits for the AI. Each ball carries its line as `commentary: {"text","source"}`, where `source` is `ai` or `template`.
 
 **Known limits.** The commentary check looks at words, not meaning. It would miss a line that swaps the batter and the bowler. For the first minutes after the key is added, some balls still have a template line.
+
+## Where AI was used
+
+AI did a lot of the work on this project. This section says what it did, what people decided, and how its work was checked.
+
+| Part | What people did | What AI did |
+| --- | --- | --- |
+| Plan | Set the priorities (user experience and speed first) and a budget of $0, and approved the plan | Claude wrote the plan and suggested the tech stack, the data model, the reconnect design and the AI guardrails |
+| User research | Brought notes and a research report on what fans say about cricket apps | Claude opened some of its sources and suggested small features from it. The evidence is a few individual reviews, so it is a hint and not proof. |
+| Code, tests and documents | Asked for each part, and decided what was merged | Claude wrote them, as pull requests |
+| Look and features | Brought the design references, and the idea of celebrating with a fan's team and comforting them | Claude designed and built the screens |
+| Checks on pull requests | Asked for automatic checks on every change | Claude suggested which ones, and wrote the ones in this repo |
+| Review | Had a second Claude Code, on a personal computer, review the pull requests, and sent its findings back to be fixed | The second Claude reviewed most of the pull requests, not all of them |
+| Going online | Created the accounts and entered the secrets | Claude wrote the Render file, the 50-fan test and the instructions |
+
+The commits are in the repository owner's name. Claude wrote the code in them.
+
+### Where AI got it wrong
+
+- **A broken promise in the API.** The brief says `since` returns every ball after it. Claude's first version stopped at the newest 10,000 when `since` was 0. The review caught it, and the limit was removed before merging.
+- **Reconnecting fans could delay the live ball.** Replays shared database connections with the match. The review caught it, and the match now has its own connection.
+- **A repeated ball.** When a new copy of the server took over, a fan could get the same ball twice. A test of that handover found it.
+- **Correct log-ins counted as wrong ones.** Many log-ins to one account at the same moment could be refused. The review caught it, and now only wrong passwords count.
+
+The writer and the main reviewer are both Claude, so they can miss the same things. That is why the automated tests and the 50-fan test on the live link matter.
+
+### AI inside the app
+
+Google's Gemini writes commentary lines, rewords the innings summary, picks the topic of a question in "Ask the match", and judges whether a chat message is abusive. The app also works without it.
+
+AI is not used for the score, the order of the balls, prediction points, the leaderboard, log-in, or any statistic a fan sees. Our code does all of that. [How the AI is kept honest](#how-the-ai-is-kept-honest) explains the checks.
 
 ## The screens
 

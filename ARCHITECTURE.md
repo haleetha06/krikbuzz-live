@@ -175,13 +175,19 @@ Every ball is kept. In a local test, 1.3 million rows, about 37 days of play, to
 - 50 fans on one server for 30 seconds, 10 of them dropping for 6 seconds: every fan got every ball, in order. The slowest live ball took 74 ms. The test and the server ran on the same machine, so this leaves out the internet.
 - The unit, contract and browser tests pass. The browser tests cover a lost network and an automatic accessibility check.
 
-**Measured on the live link, 26 Dec 2026**
+**Measured on the live link, 27 Dec 2026, with chat, predictions and AI online**
+
+- 50 fans on one cloud machine in the United States, for about 30 seconds, 10 of them dropping for 6 seconds: every fan got every ball, in order. Half of the 621 deliveries took 125 ms or less, and the slowest took 283 ms. The limit is 1 second. The fans only watched: nobody was chatting or predicting for the test.
+- The newest 4,071 balls, almost 3 hours of play, had no missing `seq`. The longest gap between two balls was 2.6 seconds.
+- Every one of those balls had a line written by the real Gemini that passed our checks.
+
+**Measured on the live link, 26 Dec 2026, with only the ball feed and login online**
 
 - 50 fans on one PC in India, connected to the free Render server for about 30 seconds, 10 of them dropping for 6 seconds: every fan got every ball, in order. Half of the 621 deliveries took 44 ms or less, and the slowest took 127 ms. The limit is 1 second.
-- Only the ball feed and login were online then. Run `npm run test:clients` with `LIVE_URL` again once predictions, chat and the AI are online too.
 
 **Not measured yet**
 
-- **Real Gemini calls.** The tests use a pretend Gemini. We do not know yet how often real lines are refused, or how well it judges Hindi and Hinglish abuse.
+- **Gemini as a judge.** The automated tests use a pretend Gemini. We have not measured how well the real one judges abuse, in English, Hindi or Hinglish, or how often it picks the right topic in "Ask the match".
+- **The newer screens and features under load.** The 50-fan test only watches the match. It does not chat, predict or ask.
 - **More than 50 fans.** The section on 100,000 fans is arithmetic, not a test.
 - **Real phones.** Screens were checked in a desktop browser at phone size.
