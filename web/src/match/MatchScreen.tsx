@@ -173,6 +173,7 @@ export function MatchScreen({ matchId }: { matchId: string }) {
             isLost={isLost}
             reaction={reaction}
             spoken={spoken}
+            player={sound.player}
             onClose={ad.stop}
           />
         </ErrorBoundary>

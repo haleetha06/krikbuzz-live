@@ -4,7 +4,7 @@ import { momentOf, sceneOf } from '../match/scorecard.ts';
 import type { Mood, Reaction } from '../team/mood.ts';
 
 /** Each one is a file in web/public/sounds. CREDITS.md there says who recorded it. */
-export const CLIPS = ['bat', 'stumps', 'cheer', 'roar', 'groan', 'crowd'] as const;
+export const CLIPS = ['bat', 'stumps', 'cheer', 'roar', 'groan', 'crowd', 'tea'] as const;
 export type Clip = (typeof CLIPS)[number];
 
 export interface BallSounds {

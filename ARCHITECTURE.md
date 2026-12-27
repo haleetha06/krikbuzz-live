@@ -97,13 +97,14 @@ A message goes through four steps, cheapest first: a word list in English, Hindi
 
 If Gemini fails or takes over 2.5 seconds, the message is allowed, because the word list has already passed it. This keeps chat working without AI. The cost is that abuse with no listed word gets through while the AI is down.
 
-For that case the admin can delete a message from the match chat. The match hub tells every connected fan to take it off the screen. A fan who was offline at that moment missed the notice, so after a reconnect the app shows the newest 50 from the server in place of its old list, instead of adding to it. Rooms are left out on purpose: deleting there would mean letting the admin read private rooms.
+For that case the admin can delete a message from the match chat, and any fan can delete their own. The match hub tells every connected fan to take it off the screen. A fan who was offline at that moment missed the notice, so after a reconnect the app shows the newest 50 from the server in place of its old list, instead of adding to it. In a room only the writer can delete, because more than that would mean letting the admin read private rooms.
 
 **Rooms** go through the same code (`chat/messageCheck.ts`), so there is one set of rules. What differs is who may read:
 
 - The server looks up the membership in the database for every read and every message. The message is saved by a statement that only works for a member, so someone who leaves during the Gemini check cannot still post.
 - `/ws` stays open to guests, as the brief asks. To get a room's messages, a fan sends their login token on that connection, and `realtime/roomHub.ts` checks the membership before it adds them. The token is in a message, not in the address, because addresses end up in logs. When the token expires, that connection gets no more room messages.
 - The fan is listed as "not ready" before that check and removed when they leave. So leaving during the check cannot end with them still listening.
+- When a fan leaves, the same statement that ends their membership saves a "left the room" note among the room's messages. So there is never one without the other, and members who were away see it too.
 - The match hub, which sends the balls, knows nothing about rooms.
 - A code is one of 387 million, and a fan can try 10 a minute.
 

@@ -79,7 +79,10 @@ export interface ChatResponse {
   message: ChatMessage;
 }
 
-/** DELETE /api/matches/:id/chat/:messageId, for an admin only. */
+/**
+ * DELETE /api/matches/:id/chat/:messageId, for its writer or an admin, and
+ * DELETE /api/rooms/:id/chat/:messageId, for its writer only.
+ */
 export interface ChatDeletedResponse {
   /** The id of the message that is gone. */
   deleted: number;

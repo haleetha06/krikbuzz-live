@@ -35,7 +35,7 @@ test('sound is off, and nothing is downloaded, until the fan taps the button', a
 
   await button.click();
   await expect(button).toHaveAttribute('aria-pressed', 'true');
-  await expect.poll(() => requests.filter((path) => path.startsWith('/sounds/')).length).toBe(6);
+  await expect.poll(() => requests.filter((path) => path.startsWith('/sounds/')).length).toBe(7);
   await page.reload();
   await expect(button).toHaveAttribute('aria-pressed', 'false');
 });
@@ -56,6 +56,54 @@ test('a six has a bat and a cheer, and balls missed while away have no sound', a
   for (const ball of balls.slice(six.seq, newest.seq)) send(ball);
   await expect(page.locator('.total')).toHaveText(`${newest.score.runs}/${newest.score.wickets}`);
   expect(await started()).toBe(2);
+});
+
+test('the ad is heard alone, and the crowd comes back after it', async ({ page }) => {
+  const started = await countSounds(page);
+  // Remembers how loud the match is: the first volume that is joined to the speaker.
+  await page.addInitScript(() => {
+    const connect = AudioNode.prototype.connect as (this: AudioNode, to: AudioNode) => AudioNode;
+    AudioNode.prototype.connect = function (this: AudioNode, to: AudioNode) {
+      const store = window as unknown as { match?: AudioNode };
+      if (to instanceof AudioDestinationNode) store.match ??= this;
+      return connect.call(this, to);
+    } as typeof AudioNode.prototype.connect;
+  });
+  const matchVolume = () =>
+    page.evaluate(() => (window as unknown as { match: GainNode }).match.gain.value);
+  const { send } = await openAt(page, balls, before);
+  const loaded = page.waitForEvent('requestfinished', (request) => request.url().endsWith('/tea.mp3'));
+  await page.getByRole('button', { name: 'Match sounds' }).click();
+  await loaded;
+  await page.waitForTimeout(500); // The browser still has to decode the files.
+  expect(await matchVolume()).toBe(1);
+
+  await page.getByRole('button', { name: 'See a demo ad' }).click();
+  await expect.poll(matchVolume).toBe(0);
+  expect(await started()).toBe(1); // The ad's own sound.
+  send(six);
+  await expect(page.locator('.mini-total')).toHaveText(`${six.score.runs}/${six.score.wickets}`);
+  expect(await started()).toBe(1); // No bat and no cheer.
+
+  await page.getByRole('button', { name: 'Close ad' }).click();
+  await expect.poll(matchVolume).toBe(1);
+  const nextHit = balls.slice(six.seq).find((ball) => ball.runs >= 4)!;
+  for (const ball of balls.slice(six.seq, nextHit.seq)) {
+    send(ball);
+    await expect(page.locator('.overs')).toContainText(ball.score.overs);
+  }
+  expect(await started()).toBeGreaterThanOrEqual(3); // At least the bat and the cheer again.
+});
+
+test('the ad is silent while the sound is off', async ({ page }) => {
+  const requests: string[] = [];
+  page.on('request', (request) => requests.push(new URL(request.url()).pathname));
+  const started = await countSounds(page);
+  await openAt(page, balls, before);
+  await page.getByRole('button', { name: 'See a demo ad' }).click();
+  await expect(page.getByRole('dialog', { name: 'Demo ad' })).toBeVisible();
+  expect(await started()).toBe(0);
+  expect(requests.filter((path) => path.startsWith('/sounds/'))).toEqual([]);
 });
 
 test('the score goes on when the sounds do not load', async ({ page }) => {

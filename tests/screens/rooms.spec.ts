@@ -52,6 +52,21 @@ test('friends meet in a room with a code, and one leaves', async ({ browser }) =
   const text = `Only us ${crypto.randomUUID()}`;
   await say(asha, text);
   await expect(ravi.getByText(text)).toHaveCount(1);
+
+  // Asha takes back a message, and it leaves Ravi's screen too.
+  const slip = `Wrong room ${crypto.randomUUID()}`;
+  await say(asha, slip);
+  await expect(ravi.getByText(slip)).toBeVisible();
+  await expect(ravi.getByRole('button', { name: /^Delete/ })).toHaveCount(0);
+  const mine = asha.getByRole('listitem').filter({ hasText: slip });
+  await mine.getByRole('button', { name: 'Delete my message' }).click();
+  await expectAccessible(asha);
+  await mine.getByRole('button', { name: 'Delete', exact: true }).click();
+  for (const page of [asha, ravi]) {
+    await expect(page.getByText(slip)).toHaveCount(0);
+    await expect(page.getByText(text)).toBeVisible();
+  }
+
   await say(ravi, 'you are an idiot');
   await expect(ravi.getByRole('alert')).toContainText('blocked');
   await expectAccessible(ravi);
@@ -72,6 +87,15 @@ test('friends meet in a room with a code, and one leaves', async ({ browser }) =
   await ravi.getByRole('group', { name: 'Leave this room?' }).getByRole('button', { name: 'Leave' }).click();
   await expect(chip(ravi, 'Hostel gang')).toHaveCount(0);
   await expect(chip(ravi, 'Everyone')).toHaveAttribute('aria-pressed', 'true');
+
+  // Asha sees it at once, and still sees it when she comes back later.
+  await expect(asha.getByText('Ravi left the room')).toHaveCount(1);
+  await expect(asha.locator('.room-bar')).toContainText('1 member');
+  await expectAccessible(asha);
+  await asha.reload();
+  await asha.getByRole('tab', { name: 'Chat' }).click();
+  await chip(asha, 'Hostel gang').click();
+  await expect(asha.getByText('Ravi left the room')).toHaveCount(1);
   await Promise.all([asha, ravi].map((page) => page.context().close()));
 });
 

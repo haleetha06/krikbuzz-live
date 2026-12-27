@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import type { BallMessage } from '../../../shared/messages.ts';
+import type { SoundPlayer } from '../sound/player.ts';
 import type { Reaction } from '../team/mood.ts';
 import './ad.css';
 import { holdMessages } from './afterAd.ts';
@@ -16,6 +17,8 @@ interface Props {
   reaction: Reaction | null;
   /** What a screen reader reads out after a big moment. */
   spoken: string;
+  /** Null while the fan has the sound off. Then the ad is silent too. */
+  player: SoundPlayer | null;
   onClose(): void;
 }
 
@@ -23,13 +26,19 @@ interface Props {
  * An ad with the live score under it. It only draws on top of the match, which goes on
  * receiving every ball behind it, so there is nothing to catch up on when the ad ends.
  */
-export function AdBreak({ spoken, onClose, ...score }: Props) {
+export function AdBreak({ spoken, player, onClose, ...score }: Props) {
   const [secondsLeft, setSecondsLeft] = useState(AD_SECONDS);
   const dialog = useRef<HTMLDialogElement>(null);
 
   // The browser's own dialog keeps the keyboard inside it and closes on Escape.
   useEffect(() => dialog.current?.showModal(), []);
   useEffect(() => holdMessages(), []);
+  // From here and not from MatchScreen, so the crowd comes back even if the ad breaks.
+  useEffect(() => {
+    if (!player) return;
+    player.startAd();
+    return () => player.endAd();
+  }, [player]);
   useEffect(() => {
     if (secondsLeft === 0) return dialog.current?.close();
     const timer = setTimeout(() => setSecondsLeft(secondsLeft - 1), 1000);

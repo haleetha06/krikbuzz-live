@@ -16,6 +16,7 @@ interface MessageRow {
   user_id: string;
   user_name: string;
   text: string;
+  kind: 'message' | 'left';
   created_at: Date;
 }
 
@@ -79,10 +80,25 @@ export class RoomStore {
     return rows[0];
   }
 
-  async leave(roomId: string, userId: string): Promise<void> {
-    await this.pool.query('DELETE FROM room_members WHERE room_id = $1 AND user_id = $2', [
-      roomId, userId,
-    ]);
+  /**
+   * Returns the note about it for the room, and how many members are left. Returns null when the
+   * fan was not a member, so leaving twice makes one note.
+   */
+  async leave(
+    roomId: string,
+    user: { id: string; name: string },
+  ): Promise<{ note: RoomMessage; members: number } | null> {
+    // One statement, so nobody leaves without a note. Its count still sees the one who leaves.
+    const { rows } = await this.pool.query<MessageRow & { members: number }>(
+      `WITH gone AS (DELETE FROM room_members WHERE room_id = $1 AND user_id = $2
+                     RETURNING room_id, user_id)
+       INSERT INTO room_messages (room_id, user_id, text, kind)
+       SELECT room_id, user_id, 'left the room', 'left' FROM gone
+       RETURNING id, room_id, user_id, $3::text AS user_name, text, kind, created_at,
+         (SELECT count(*)::int - 1 FROM room_members WHERE room_id = $1) AS members`,
+      [roomId, user.id, user.name],
+    );
+    return rows[0] ? { note: toMessage(rows[0]), members: rows[0].members } : null;
   }
 
   async isMember(roomId: string, userId: string): Promise<boolean> {
@@ -102,16 +118,26 @@ export class RoomStore {
     const { rows } = await this.pool.query<MessageRow>(
       `INSERT INTO room_messages (room_id, user_id, text)
        SELECT room_id, user_id, $3 FROM room_members WHERE room_id = $1 AND user_id = $2
-       RETURNING id, room_id, user_id, $4::text AS user_name, text, created_at`,
+       RETURNING id, room_id, user_id, $4::text AS user_name, text, kind, created_at`,
       [roomId, user.id, text, user.name],
     );
     return rows[0] ? toMessage(rows[0]) : null;
   }
 
+  /** Deletes a fan's own message for good. Returns false if they have no such message here. */
+  async deleteMessage(roomId: string, userId: string, id: number): Promise<boolean> {
+    const { rowCount } = await this.pool.query(
+      `DELETE FROM room_messages
+       WHERE room_id = $1 AND user_id = $2 AND id = $3 AND kind = 'message'`,
+      [roomId, userId, id],
+    );
+    return rowCount === 1;
+  }
+
   /** The newest messages of a room, oldest first. */
   async newest(roomId: string, limit: number): Promise<RoomMessage[]> {
     const { rows } = await this.pool.query<MessageRow>(
-      `SELECT c.id, c.room_id, c.user_id, u.name AS user_name, c.text, c.created_at
+      `SELECT c.id, c.room_id, c.user_id, u.name AS user_name, c.text, c.kind, c.created_at
        FROM room_messages c JOIN users u ON u.id = c.user_id
        WHERE c.room_id = $1 ORDER BY c.id DESC LIMIT $2`,
       [roomId, limit],
@@ -126,6 +152,7 @@ function toMessage(row: MessageRow): RoomMessage {
     roomId: row.room_id,
     user: { id: row.user_id, name: row.user_name },
     text: row.text,
+    ...(row.kind === 'left' && { kind: row.kind }),
     createdAt: row.created_at.toISOString(),
   };
 }

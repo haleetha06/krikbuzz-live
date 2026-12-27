@@ -5,7 +5,10 @@ import { RoomHub } from '../../server/src/realtime/roomHub.ts';
 
 const roomId = '00000000-0000-4000-8000-000000000001';
 const message = {
-  id: 1, roomId, user: { id: 'ravi', name: 'Ravi' }, text: 'hi', createdAt: '2026-12-27T00:00:00Z',
+  type: 'room-chat' as const,
+  message: {
+    id: 1, roomId, user: { id: 'ravi', name: 'Ravi' }, text: 'hi', createdAt: '2026-12-27T00:00:00Z',
+  },
 };
 
 describe('room codes', () => {
