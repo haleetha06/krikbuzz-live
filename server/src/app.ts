@@ -8,19 +8,23 @@ import { MatchQuestions } from './ai/ask.ts';
 import type { Gemini } from './ai/gemini.ts';
 import { requireAdmin, requireUser } from './auth/middleware.ts';
 import type { Tokens } from './auth/tokens.ts';
+import { MessageCheck } from './chat/messageCheck.ts';
 import type { BallStore } from './db/balls.ts';
 import { ChatStore } from './db/chat.ts';
 import type { PredictionStore } from './db/predictions.ts';
+import type { RoomStore } from './db/rooms.ts';
 import type { UserStore } from './db/users.ts';
 import { addressKey } from './clientAddress.ts';
 import { HttpError } from './httpError.ts';
 import type { MatchHub } from './realtime/hub.ts';
 import { askRoutes } from './routes/ask.ts';
 import type { LiveLeaderboard } from './realtime/liveLeaderboard.ts';
+import type { RoomHub } from './realtime/roomHub.ts';
 import { authRoutes } from './routes/auth.ts';
 import { chatRoutes } from './routes/chat.ts';
 import { matchRoutes } from './routes/matches.ts';
 import { predictionRoutes } from './routes/predictions.ts';
+import { roomRoutes } from './routes/rooms.ts';
 import { simulateRoutes } from './routes/simulate.ts';
 
 const WEB_DIR = path.resolve(import.meta.dirname, '../../web/dist');
@@ -41,6 +45,8 @@ interface AppOptions {
   gemini?: Gemini;
   predictions: PredictionStore;
   leaderboards: Map<string, LiveLeaderboard>;
+  rooms: RoomStore;
+  roomHub: RoomHub;
 }
 
 /** Builds the API and serves the web page. */
@@ -61,15 +67,18 @@ export function createApp(options: AppOptions): express.Express {
   });
 
   const { pool, store, users, tokens, hubs, gemini, predictions, leaderboards } = options;
+  const { rooms, roomHub } = options;
   const loggedIn = requireUser(users, tokens);
+  const check = new MessageCheck(gemini);
   app.use('/api', limitPerMinute(MAX_REQUESTS_PER_MINUTE));
   app.use('/api/auth', limitPerMinute(MAX_LOGINS_PER_MINUTE), authRoutes(users, tokens));
   app.use('/api/matches', matchRoutes(options));
   app.use('/api/matches', predictionRoutes({ loggedIn, tokens, predictions, leaderboards }));
   app.use(
     '/api/matches/:id/chat',
-    chatRoutes({ chat: new ChatStore(pool), hubs, loggedIn, gemini }),
+    chatRoutes({ chat: new ChatStore(pool), hubs, loggedIn, check }),
   );
+  app.use('/api/rooms', loggedIn, roomRoutes({ rooms, roomHub, check }));
   app.use(
     '/api/matches/:id/simulate',
     loggedIn,

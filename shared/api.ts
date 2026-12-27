@@ -1,6 +1,6 @@
 // The shapes the API sends. The server and the web app both import these.
 
-import type { BallMessage, ChatMessage } from './messages.ts';
+import type { BallMessage, ChatMessage, RoomMessage } from './messages.ts';
 import type { Bucket } from './predictions.ts';
 
 export interface Match {
@@ -64,6 +64,37 @@ export interface ChatHistoryResponse {
 /** POST /api/matches/:id/chat {text}, answered with 201. */
 export interface ChatResponse {
   message: ChatMessage;
+}
+
+export interface Room {
+  id: string;
+  name: string;
+  /** What friends type to join. Null for a team's room, which needs no code. */
+  code: string | null;
+  /** Set only for the room of a team's fans. */
+  team: string | null;
+  members: number;
+}
+
+/** GET /api/rooms: the rooms the fan is in. */
+export interface RoomsResponse {
+  rooms: Room[];
+}
+
+/** POST /api/rooms {name} and POST /api/rooms/join {code} or {team}. */
+export interface RoomResponse {
+  room: Room;
+}
+
+/** GET /api/rooms/:id/chat, for members only. */
+export interface RoomHistoryResponse {
+  /** The newest 50 messages, oldest first. */
+  messages: RoomMessage[];
+}
+
+/** POST /api/rooms/:id/chat {text}, answered with 201. For members only. */
+export interface RoomChatResponse {
+  message: RoomMessage;
 }
 
 export interface Prediction {

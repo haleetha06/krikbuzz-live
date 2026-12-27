@@ -10,7 +10,7 @@ import {
   situation,
   totalRuns,
 } from '../match/scorecard.ts';
-import type { TeamName } from './choice.ts';
+import { cheeringFor, type TeamChoice, type TeamName } from './choice.ts';
 
 /**
  * joy: a six or a wicket for the fan's team. cheer: something smaller. comfort: a bad moment.
@@ -73,14 +73,25 @@ function outcomeOf(ball: Delivery, team: TeamName): 'win' | 'loss' | 'tie' {
 
 /** A result stays this many overs into the next match, for a fan who was on another tab. */
 const RESULT_OVERS = 3;
+/** A win stays longer, so there is time to share it. */
+const WIN_OVERS = 10;
 
 /** The last ball of the match that has just ended, or null when that is a while ago. */
-export function justEnded(balls: BallMessage[]): BallMessage | null {
+export function justEnded(balls: BallMessage[], overs = RESULT_OVERS): BallMessage | null {
   const newest = balls.at(-1);
   if (!newest) return null;
-  const isEarly = newest.innings === 1 && newest.over <= RESULT_OVERS;
+  const isEarly = newest.innings === 1 && newest.over <= overs;
   const last = isEarly ? balls.findLast(({ run }) => run < newest.run) : newest;
   return last && last.target !== null && endsInnings(last) ? last : null;
+}
+
+/** The result to show to a fan with this choice of team, or null when there is none. */
+export function resultToShow(balls: BallMessage[], choice: TeamChoice) {
+  const last = justEnded(balls, WIN_OVERS);
+  const team = cheeringFor(choice, last);
+  if (!last || !team) return null;
+  const isWin = outcomeOf(last, team) === 'win';
+  return isWin || justEnded(balls) ? { last, team, isWin } : null;
 }
 
 export interface MatchResult {

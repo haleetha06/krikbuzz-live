@@ -128,7 +128,7 @@ export class MatchHub {
   }
 }
 
-function sendOrCutOff(socket: WebSocket, text: string): void {
+export function sendOrCutOff(socket: WebSocket, text: string): void {
   if (socket.bufferedAmount > MAX_WAITING_BYTES) socket.terminate();
   else socket.send(text);
 }

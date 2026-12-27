@@ -47,8 +47,9 @@ While changing code, run `npm run dev:server` and `npm run dev:web` in two termi
 | `server/src/realtime` | Sends balls to fans and replays the ones they missed |
 | `server/migrations` | Database changes as plain SQL, run once each in name order |
 | `web/src/match` | The scoreboard, the ball feed, and the connection that keeps them live |
-| `web/src/tabs` | Predict, Leaders, Chat and Ask |
+| `web/src/tabs` | Predict, Leaders, Chat with its rooms, and Ask |
 | `web/src/team` | The fan's favourite team: picking it, and the celebrations and kind words |
+| `web/src/sound` | The match sounds and the button that turns them on |
 | `web/src/account` | Sign-up, log-in and who is logged in |
 | `web/src/ad` | The demo ad and the small live score under it |
 | `shared` | Types used by both the server and the web app |
@@ -67,6 +68,11 @@ While changing code, run `npm run dev:server` and `npm run dev:web` in two termi
 | `POST /api/matches/:id/ask` `{question}` | `{"answer","answered","ballSeq"}`. `answered` is false when the match data can't answer. Needs a login. 429 after 30 questions in a minute. |
 | `GET /api/matches/:id/chat` | `{"messages":[...]}`, the newest 50, oldest first. No login needed. |
 | `POST /api/matches/:id/chat` `{text}` | 201 `{"message"}`. 400 if empty or over 300 characters, 401 without a token, 422 if abusive, 429 after 5 messages in 10 seconds. |
+| `GET /api/rooms` | `{"rooms":[{"id","name","code","team","members"}]}`, the rooms you are in. This and every room address below needs a login. |
+| `POST /api/rooms` `{name}` | 201 `{"room"}` with its new code. 422 for an abusive name, 409 if you are in 20 rooms, 429 after 5 new rooms in 10 minutes. |
+| `POST /api/rooms/join` `{code}` or `{team}` | `{"room"}`. 404 if no room has the code, 409 if you are in 20 rooms, 429 after 10 tries in a minute. |
+| `POST /api/rooms/:id/leave` | `{"left":true}` |
+| `GET` and `POST /api/rooms/:id/chat` | The same as the match chat, but 403 for anyone who is not a member. |
 | `POST /api/matches/:id/predictions` `{innings,over,bucket}` | 201 `{"prediction"}`. `bucket` is `0-5`, `6-10` or `11+`. 409 if the over has started or you already predicted it. Needs a login. |
 | `GET /api/matches/:id/predictions` | `{"predictions":[...]}`, your own newest 20. Needs a login. |
 | `GET /api/matches/:id/leaderboard` | `{"leaderboard":[{"rank","userId","name","points"}]}`, best first, up to 500. Send a token to get your own row too if you are further down. |
@@ -77,6 +83,15 @@ Send the token as `Authorization: Bearer <token>`. Everyone who signs up is a fa
 New chat messages reach every connected fan on the same WebSocket, as `{"type":"chat","message":{...}}`. Missed chat is not replayed, so the app loads the newest 50 again after it reconnects.
 
 **Known limit:** a new fan who connects to the WebSocket with `since=0` gets the newest 1,000 balls (about 40 minutes), because sending the whole history to everyone who opens the app would be slow. A `history` message sent first says `"truncated": true` when this happens. Any other `since` gets every ball after it, and the API returns the full history for `since=0`.
+
+## Chat rooms
+
+Beside the chat for everyone, a fan can make a room and share its 6-character code, join a friend's room with a code, or join the room for fans of their team. They can leave at any time, and the code still works for coming back.
+
+- **Only members can read or write.** The server checks it on every request. To get new messages live, the app sends `{"type":"watch-room","roomId","token"}` on the WebSocket it already has, and gets `{"type":"room-chat","message":{...}}`. A connection that never asks gets nothing about rooms.
+- **The same moderation** as the public chat. The limit of 5 messages in 10 seconds counts both together. Room names are checked with the word list only.
+
+**Known limits:** anyone with the code can join, and there is no way to remove a member. New members can read the room's newest 50 messages. The app does not show which rooms have unread messages. Anyone can join a team's room, because the team is a choice, not something we can check.
 
 ## Predictions
 
@@ -100,14 +115,25 @@ A fan can pick a favourite team, with or without an account. The app then takes 
 | Their six, or a wicket they take | Confetti and floodlights in the team's colour, and a line such as "What a hit, Neel Samudra!" |
 | Their four | The team's colour and a short cheer |
 | They lose a wicket, or are hit for a boundary | The lights soften: "Deep breath. 6 wickets still in hand." |
-| They win or lose | A result card with their own top scorer and best bowler. It stays for 3 overs of the next match, or until it is closed. |
+| They win | "Hurray!", and a win card: a picture of the team with the trophy, both scores and their best players. The fan can share it to any app or save it. It stays for 10 overs of the next match, or until it is closed. |
+| They lose or tie | A result card with their own top scorer and best bowler. It stays for 3 overs. |
 
 - **The score never waits.** The message comes from the ball that is already on screen, with no request to the server. Confetti is drawn behind the score and keeps to the sides. The next ball ends any celebration. The result card pushes the feed down and does not cover it.
 - **Every name and number comes from the balls** (`team/mood.ts`), not from AI. If the app doesn't have every ball of an innings, it names no best player.
+- **The win card is drawn on the fan's phone** (`team/winPicture.ts`), with no AI image, photo or upload. That code loads only after a win, and draws a second after the winning ball. Share opens the phone's own share menu, and only shows where the browser can share pictures. Save works everywhere. On an iPhone, it first shows the picture big and says to press and hold it, because a download there does not go to the photos. The card says that the match is simulated, because the picture travels without the app.
 - **If a fan's team is not playing**, the app asks which side to back for that match only.
 - **To change the look**, edit `team/team.css`. It holds the team colours and what each mood looks like.
 
 **Known limit:** the team is saved in the browser, not in the account, so a fan picks it again on another phone.
+
+## Match sounds
+
+The speaker button at the top turns on the sound of a ground: a quiet crowd, the bat, the stumps, and a crowd that takes the side of the fan's team. It cheers their six and their wickets, groans when they lose one, and roars when they win. With no team picked, it cheers every big moment.
+
+- **Real recordings, not generated.** The crowd was recorded in the stands at a Twenty20 match, and the bat in a practice net. The stumps are wooden sticks thrown together, because we found no free recording of real stumps. All of them are CC0, and [CREDITS.md](web/public/sounds/CREDITS.md) lists who recorded each one.
+- **Off until the fan taps the button**, on every visit.
+- **The score never waits.** The files, about 360 KB together, are downloaded only after that tap. If they don't load or play, the match goes on without them.
+- **Sounds never pile up.** A new crowd reaction fades out the last one, balls missed while away are silent, and so is a hidden page.
 
 ## How the AI is kept honest
 

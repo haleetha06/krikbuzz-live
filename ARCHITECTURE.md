@@ -88,9 +88,17 @@ Two separate parts, so that an old score can never pass for a live one:
 
 ## Chat
 
-A message goes through four steps, cheapest first: a word list in English, Hindi and Hinglish; the limit of 5 messages in 10 seconds; the Gemini check; and then saving and sending. A message blocked as abuse gets 422 and is never stored.
+A message goes through four steps, cheapest first: a word list in English, Hindi and Tamil, in both scripts; the limit of 5 messages in 10 seconds; the Gemini check; and then saving and sending. A message blocked as abuse gets 422 and is never stored.
 
 If Gemini fails or takes over 2.5 seconds, the message is allowed, because the word list has already passed it. This keeps chat working without AI. The cost is that abuse with no listed word gets through while the AI is down.
+
+**Rooms** go through the same code (`chat/messageCheck.ts`), so there is one set of rules. What differs is who may read:
+
+- The server looks up the membership in the database for every read and every message. The message is saved by a statement that only works for a member, so someone who leaves during the Gemini check cannot still post.
+- `/ws` stays open to guests, as the brief asks. To get a room's messages, a fan sends their login token on that connection, and `realtime/roomHub.ts` checks the membership before it adds them. The token is in a message, not in the address, because addresses end up in logs. When the token expires, that connection gets no more room messages.
+- The fan is listed as "not ready" before that check and removed when they leave. So leaving during the check cannot end with them still listening.
+- The match hub, which sends the balls, knows nothing about rooms.
+- A code is one of 387 million, and a fan can try 10 a minute.
 
 ## How the AI is stopped from inventing stats
 
@@ -156,6 +164,7 @@ None of this is built. The free plan covers only one server that is always on.
 | `users` | Email, name, password hash and role |
 | `predictions` | One row per fan per over. The `leaderboard` view adds up the points. |
 | `chat_messages` | Messages that passed the checks |
+| `rooms`, `room_members`, `room_messages` | Chat rooms, who is in them, and their messages that passed the checks |
 | `commentary` | AI lines that passed the checks |
 | `innings_summaries` | AI summaries that passed the checks |
 
