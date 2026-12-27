@@ -1,4 +1,4 @@
-import type { Page, WebSocketRoute } from '@playwright/test';
+import type { BrowserContext, Page, WebSocketRoute } from '@playwright/test';
 import type { BallMessage, Delivery, ServerMessage } from '../../shared/messages.ts';
 import { generateMatch } from '../../server/src/sim/generator.ts';
 
@@ -18,8 +18,16 @@ export function twoMatches(first: number, second: number): BallMessage[] {
   return [...one, ...toBalls(generateMatch(second), 2, one.length)];
 }
 
+/** Opens the app as for a fan who has already seen the opening in this visit. */
+export function skipOpening(target: Page | BrowserContext) {
+  return target.addInitScript(() => {
+    if (location.protocol.startsWith('http')) sessionStorage.setItem('krikbuzz.opening', 'seen');
+  });
+}
+
 /** Opens the app on a match that stands still at `ball`, so a test can choose what comes next. */
-export async function openAt(page: Page, balls: BallMessage[], ball: BallMessage) {
+export async function openAt(page: Page, balls: BallMessage[], ball: BallMessage, { opening = false } = {}) {
+  if (!opening) await skipOpening(page);
   let socket: WebSocketRoute | undefined;
   const soFar = balls.filter(({ seq }) => seq <= ball.seq);
   const teams = [balls[0].battingTeam, balls[0].bowlingTeam];

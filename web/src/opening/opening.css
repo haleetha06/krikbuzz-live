@@ -1,0 +1,217 @@
+/*
+  The opening: 0.25 s until the bat hits the ball, 0.4 s until the ball hits the glass, and 0.75 s
+  to clear. Opening.tsx has the same times. Only transform and opacity move, which phones draw
+  without slowing down the page that is loading.
+*/
+.opening-dark {
+  position: fixed;
+  inset: 0;
+  z-index: 2;
+  background: radial-gradient(circle at 50% 68%, #22301f, var(--night) 70%);
+}
+
+/* The score is never covered: it stands in front of the dark part. */
+.opening-dark ~ .screen .board {
+  z-index: 3;
+}
+
+/* The board's floodlights reach behind the header, so its buttons have to stay above them. */
+.opening-dark.cracked ~ .screen header {
+  z-index: 4;
+}
+
+.opening-dark.cracked {
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.15s;
+}
+
+.opening {
+  position: fixed;
+  top: 68%;
+  left: 50%;
+  z-index: 5;
+  width: min(100vw, 62vh);
+  overflow: visible;
+  pointer-events: none;
+  translate: -50% -50%;
+}
+
+.opening-ball {
+  animation:
+    drop 0.25s ease-in backwards,
+    at-you 0.4s 0.25s cubic-bezier(0.6, 0, 0.9, 0.5) forwards;
+}
+
+.opening-ball circle {
+  fill: var(--lime);
+}
+
+.opening-ball path {
+  fill: none;
+  stroke: var(--on-lime);
+  stroke-width: 1.2;
+}
+
+.opening-ball .stitches {
+  stroke-dasharray: 1.6 1.4;
+}
+
+.spin {
+  rotate: -30deg;
+  animation: spin 0.65s linear;
+}
+
+.opening-bat {
+  transform: translate(118px, 134px) rotate(-115deg);
+  animation: opening-swing 0.5s linear;
+  opacity: 0;
+}
+
+.handle {
+  fill: none;
+  stroke: #d5261a;
+  stroke-width: 11;
+  stroke-linecap: round;
+}
+
+.blade {
+  fill: #e8d3a4;
+  stroke: #b99a5b;
+  stroke-width: 2;
+}
+
+.spark {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 3;
+  opacity: 0;
+  animation: spark 0.25s 0.25s ease-out;
+}
+
+/* The ball flattens on the inside of the glass, then drops away. */
+.opening.cracked .opening-ball {
+  animation: splat 0.45s ease-in forwards;
+}
+
+.opening.cracked :is(.opening-bat, .spark) {
+  display: none;
+}
+
+.glass {
+  animation: clear 0.75s ease-in forwards;
+}
+
+.glass path {
+  fill: none;
+  stroke: #fff;
+  stroke-width: 1.6;
+  stroke-linejoin: round;
+  stroke-dasharray: 1;
+  animation: crack 0.12s ease-out backwards;
+}
+
+.glass .join {
+  stroke-width: 1;
+  stroke-dasharray: none;
+  animation: none;
+}
+
+.glass .piece {
+  fill: rgb(255 255 255 / 0.16);
+  stroke-width: 0.8;
+  stroke-dasharray: none;
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: fall 0.6s 0.15s ease-in forwards;
+}
+
+.glass .piece:nth-child(3n) {
+  --turn: -50deg;
+  animation-delay: 0.22s;
+}
+
+@keyframes drop {
+  from {
+    transform: translate(-70px, -120px);
+  }
+}
+
+@keyframes at-you {
+  to {
+    transform: scale(5.5);
+  }
+}
+
+@keyframes splat {
+  0% {
+    transform: scale(6.4, 5.4);
+  }
+  30% {
+    opacity: 1;
+    transform: scale(5.8);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(160px) scale(4.6);
+  }
+}
+
+@keyframes spin {
+  from {
+    rotate: -570deg;
+  }
+}
+
+/* It reaches the ball half way, at 0.25 s. */
+@keyframes opening-swing {
+  0% {
+    opacity: 1;
+    transform: translate(118px, 134px) rotate(50deg);
+  }
+  50% {
+    opacity: 1;
+    transform: translate(118px, 134px) rotate(-36deg);
+  }
+  80% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(118px, 134px) rotate(-115deg);
+  }
+}
+
+@keyframes spark {
+  from {
+    opacity: 1;
+    transform: scale(0.4);
+  }
+  to {
+    opacity: 0;
+    transform: scale(2.2);
+  }
+}
+
+@keyframes crack {
+  from {
+    stroke-dashoffset: 1;
+  }
+}
+
+@keyframes fall {
+  to {
+    opacity: 0;
+    transform: translateY(190px) rotate(var(--turn, 40deg));
+  }
+}
+
+@keyframes clear {
+  0%,
+  45% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
