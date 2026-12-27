@@ -195,12 +195,11 @@ The organisers' brief set the required features. These came on top of it, from t
 
 - **Chat rooms with a code** to share with friends, leaving a room, and rooms for fans of the same team (PR 21).
 - **The win card:** a picture to share in any app when a fan's team wins (PR 19).
-- **Celebrating with a fan's team**, and kind words when it loses.
+- **Celebrating with a fan's team**, and kind words when it loses (PR 16).
 - **The ball animations** behind the score.
 - **Keeping the score under an ad.** Friends said that ads come at the important moments. Ads pay for an app, so the idea was to keep the ad and show a small live scorecard below it (PR 22).
 - **Sounds from real recordings**, because generated ones would sound odd (PR 20).
 - **Testing with AI fans:** separate agents with different personalities, each working alone so that the test is fair.
-- **An opening** where a bat hits the green ball and it cracks the screen from the inside, with its own sound (PR 32).
 
 **Checks, and what changed after them**
 
@@ -211,11 +210,11 @@ The organisers' brief set the required features. These came on top of it, from t
 | Asked that only the ad is heard during an ad | The crowd and bat go silent until it ends (PR 29) |
 | Saw that nobody is told when someone leaves a room | "Ravi left the room" now shows in the chat (PR 29) |
 | Asked for a way to delete a message | Fans can delete their own (PR 29) |
-| Read the AI fans' findings and asked for all the proposed fixes | "The last 5 overs" is answered for those overs, big text fits the screen, and four smaller fixes (PR 28) |
+| Read the AI fans' findings and asked for all the proposed fixes | "The last 5 overs" is answered for those overs, with the run rate, big text fits the screen, and four smaller fixes (PRs 28 and 30) |
 | Listened to the match sounds before they were merged | Approved as they were |
 | Turned the network off and on while using the live app | Nothing. The owner's screenshots show it reconnecting, then "You missed 4 balls" and "You missed 14 balls". |
 
-**How changes got in.** Nothing was merged without the owner's go-ahead. The owner had a second AI review the pull requests, and set a rule for its optional suggestions: do each one now or say why not, never "later".
+**How changes got in.** Nothing was merged without the owner's go-ahead. The owner had a second AI review the pull requests, and set a rule for its optional suggestions: "decide each one now: do it, or say why not".
 
 **Asked for, but not built yet:** ads at set intervals, a better place for the demo ad button, user profiles, leaderboards by room, friends, team or country, voice chat, and light and dark modes. There wasn't time to build and test them safely before the deadline.
 
