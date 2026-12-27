@@ -196,13 +196,20 @@ Every ball is kept. In a local test, 1.3 million rows, about 37 days of play, to
 - 50 fans on one server for 30 seconds, 10 of them dropping for 6 seconds: every fan got every ball, in order. The slowest live ball took 74 ms. The test and the server ran on the same machine, so this leaves out the internet.
 - The unit, contract and browser tests pass. The browser tests cover a lost network and an automatic accessibility check.
 
-**Measured on the live link, 26 Dec 2026**
+**Measured on the live link, 27 Dec 2026, 7:25 PM IST, at pull request 24 (`b648090`)**
+
+- 50 fans on one cloud machine in the United States, for about 30 seconds, 10 of them dropping for 6 seconds: every fan got every ball, in order. Half of the 622 deliveries took 127 ms or less, and the slowest took 338 ms. The limit is 1 second. Chat, predictions and AI were online, but the 50 fans only watched.
+- The newest 6,501 balls, about 4.5 hours of play, had no missing `seq`. The longest gap between two balls was 2.9 seconds, with several deploys in that time.
+- Every one of those balls had a line from the real Gemini that passed our checks, and so did all 55 innings summaries.
+
+**Measured on the live link, 26 Dec 2026, with only the ball feed and login online**
 
 - 50 fans on one PC in India, connected to the free Render server for about 30 seconds, 10 of them dropping for 6 seconds: every fan got every ball, in order. Half of the 621 deliveries took 44 ms or less, and the slowest took 127 ms. The limit is 1 second.
-- Only the ball feed and login were online then. Run `npm run test:clients` with `LIVE_URL` again once predictions, chat and the AI are online too.
 
 **Not measured yet**
 
-- **Real Gemini calls.** The tests use a pretend Gemini. We do not know yet how often real lines are refused, or how well it judges Hindi and Hinglish abuse.
+- **Gemini as a judge, at scale.** The automated tests use a pretend Gemini. In one small trial the real one judged 20 of 20 chat messages correctly, which is too few to know how often it is wrong. How often it picks the right topic in "Ask the match" has not been measured.
+- **Busy fans.** The 50-fan test only watches the match. It does not chat, predict or ask.
+- **Emails for a forgotten password.** The tests use a pretend sender. No real email has been sent yet.
 - **More than 50 fans.** The section on 100,000 fans is arithmetic, not a test.
 - **Real phones.** Screens were checked in a desktop browser at phone size.

@@ -4,7 +4,11 @@ A phone-first live match centre for **simulated** cricket matches. Every match, 
 
 A demo match never stops: a new ball every 2.5 seconds reaches every connected fan, with a line of commentary. Fans can predict the next over, climb a live leaderboard, talk in a moderated chat and "Ask the match".
 
-[ARCHITECTURE.md](ARCHITECTURE.md) explains how it works, what would break first with 100,000 fans, and what has not been measured yet.
+They can also make private chat rooms, back a team and share a win card, turn on match sounds, and open the last scorecard with no network. A demo ad shows how the score can stay visible while an ad plays.
+
+**Live app:** https://krikbuzz-live-s80p.onrender.com
+
+[ARCHITECTURE.md](ARCHITECTURE.md) explains how it works, what would break first with 100,000 fans, and what has and has not been measured. [Where AI was used](#where-ai-was-used) says what AI did in this project.
 
 ## Run it on your computer
 
@@ -55,7 +59,7 @@ While changing code, run `npm run dev:server` and `npm run dev:web` in two termi
 | `shared` | Types used by both the server and the web app |
 | `tests` | Automated tests |
 
-## API so far
+## API
 
 | Endpoint | Answer |
 | --- | --- |
@@ -100,6 +104,13 @@ Beside the chat for everyone, a fan can make a room and share its 6-character co
 - **The same moderation** as the public chat. The limit of 5 messages in 10 seconds counts both together. Room names are checked with the word list only.
 
 **Known limits:** anyone with the code can join, and there is no way to remove a member. New members can read the room's newest 50 messages. The app does not show which rooms have unread messages. Anyone can join a team's room, because the team is a choice, not something we can check.
+
+## Logging in
+
+- **A failed log-in** keeps what was typed and offers to sign up with the same email. Signing up with an email that is taken offers to log in instead.
+- The password can be shown, and is hidden again before it is sent.
+- Logging in or out in one tab does the same in the others.
+- **"Forgot password?" appears only when the server has an email sender**, which is an optional setting. Without one, the window doesn't offer it, and everything else works.
 
 ## Predictions
 
@@ -154,6 +165,43 @@ The AI is Google's Gemini, on its free tier. Without a `GEMINI_API_KEY` the app 
 **Innings summary.** The ball that ends an innings also carries `inningsSummary: {"text","highlights","source"}`, with 3 highlights. Our code works out the facts and writes them as sentences (`ai/summary.ts`). The AI may only reword the score and the highlights, with the same numbers and names in the same order, or our own sentences are used. It is never given the result: who won is always written by our code.
 
 **Known limits.** The commentary check looks at words, not meaning. It would miss a line that swaps the batter and the bowler. For the first minutes after the key is added, some balls still have a template line.
+
+## Where AI was used
+
+AI did a lot of the work on this project. This section says what it did, what was decided by a person, and how the AI's work was checked.
+
+| Part | Decided or done by a person | Done by AI |
+| --- | --- | --- |
+| User research | Asking 10 friends about Cricbuzz, and searching Reddit and other social media for what fans like, what irritates them and what they wish for | Perplexity, Gemini and ChatGPT helped with the research. It is a small sample, so it is a hint and not proof. |
+| Plan | The priorities (user experience and speed first), a budget of $0, and approving the plan | AI shaped the ideas, the research and the brief into a product and technical plan. Claude suggested the tech stack, the data model, the reconnect design and the AI guardrails. |
+| Features | Most of the ideas, such as celebrating with a fan's team, the win card to share, chat rooms with codes, the ball animations, and keeping the score visible during an ad | Claude worked out the details and built them |
+| Look | References from Dribbble, Behance, GitHub projects and real cricket apps, and turning down versions | Claude designed and built the screens from them |
+| Code, tests and documents | Asking for each part, choosing skills (extra instructions) for the AI to use, and deciding what was merged | Claude wrote them, as pull requests |
+| Testing | Trying the app by hand. This found Tamil swear words getting through the chat, and led to a better log-in. Also the idea of having separate AI agents each use the app as a different cricket fan. | Claude wrote the automated tests and the 50-fan test. The AI fans started on 27 Dec, and their findings are not included here. They are simulated feedback, not real users. |
+| Review | Reviewing the pull requests, and asking for automatic checks on every change | A second Claude Code reviewed the pull requests too. Claude suggested the automatic checks and set up the ones in this repo. |
+| Going online | Creating the accounts, entering the secrets, running the 50-fan test on the live link, and having UptimeRobot check the app every 5 minutes | Claude wrote the Render file and the instructions |
+
+The commits are in the repository owner's name. Claude wrote the code in them.
+
+### Where AI got it wrong
+
+- **A broken promise in the API.** The brief says `since` returns every ball after it. Claude's first version stopped at the newest 10,000 when `since` was 0. The review caught it, and the limit was removed before merging.
+- **Reconnecting fans could delay the live ball.** Replays shared database connections with the match. The review caught it, and the match now has its own connection.
+- **A repeated ball.** When a new copy of the server took over, a fan could get the same ball twice. A test of that handover found it.
+- **Correct log-ins counted as wrong ones.** Many log-ins to one account at the same moment could be refused. The review caught it, and now only wrong passwords count.
+- **Tamil abuse got through the chat.** The word list and Gemini's instructions covered only English, Hindi and Hinglish. Trying Tamil swear words by hand in the live chat showed the gap, and both now cover Tamil.
+- **Then the Tamil word list went too far.** The first versions also blocked friendly messages, such as "ookka paduthunga" (encourage them) and "theru naaye" about a street dog. The review caught it, and it was fixed before merging.
+- **Commentary that copied our hints.** In a trial, about a third of Gemini's lines opened with words from our own instructions, such as "What happened is". Each ball now comes with the exact words to start with.
+
+The writer and the main reviewer are both Claude, so they can miss the same things. That is why the automated tests and the 50-fan test on the live link matter.
+
+### AI inside the app
+
+Google's Gemini writes commentary lines, rewords the innings summary, picks the topic of a question in "Ask the match", and judges whether a chat message is abusive. The app also works without it.
+
+A spoken question uses the browser's own speech recognition, which is Google's in Chrome. The app doesn't control it, so the fan checks the words before sending.
+
+AI is not used for the score, the order of the balls, prediction points, the leaderboard, log-in, the win card, the match sounds, or any statistic a fan sees. [How the AI is kept honest](#how-the-ai-is-kept-honest) explains the checks.
 
 ## The screens
 
