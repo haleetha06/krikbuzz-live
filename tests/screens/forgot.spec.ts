@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
+import { skipOpening } from './pretendMatch.ts';
 
 // The server in these tests has no email script, so its answers about emails are pretend ones.
 const canSend = (page: Page, isConfirmed: boolean | null = null) =>
@@ -8,6 +9,7 @@ const button = (page: Page, name: string) =>
   page.getByRole('dialog').getByRole('button', { name, exact: true });
 
 async function openLogIn(page: Page) {
+  await skipOpening(page);
   await page.goto('/');
   await expect(page.locator('.ball').first()).toBeVisible();
   await page.getByRole('button', { name: 'Log in' }).first().click();
@@ -61,6 +63,7 @@ test('the link opens the new password form, then the log-in form', async ({ page
 test('logging in in another tab does not close the new password form', async ({ page, context }) => {
   await page.goto('/#reset=a-token');
   const other = await context.newPage();
+  await skipOpening(other);
   await other.goto('/');
   const signUp = await page.request.post('/api/auth/signup', {
     data: { email: `${crypto.randomUUID()}@example.com`, password: 'square-cut-6', name: 'Asha' },

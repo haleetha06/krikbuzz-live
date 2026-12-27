@@ -161,11 +161,11 @@ The speaker button at the top turns on the sound of a ground: a quiet crowd, the
 
 ## The opening
 
-When the app opens, a bat hits the green ball at the fan and it cracks the screen from the inside. It takes 1.4 seconds.
+The app opens on a full screen that says "Tap to start". Then a bat far away hits the green ball, which flies at the fan and cracks the screen from the inside, in 1.4 seconds. After it comes the log-in window, or the match for a fan who is logged in.
 
-- **It never delays or hides the score.** It is only a drawing on top. The match loads and goes live under it, and the scoreboard stands in front of the dark part, the ball and the cracks. After 0.65 seconds the whole app shows and can be tapped, while the last cracks clear.
-- **A tap or a key skips to the crack.** It plays once per visit, and not at all for a fan whose phone asks for less motion or who came from a link in an email.
-- **It has its own sound:** the ball hits the glass and the crowd reacts, mixed from real recordings. It plays only when the fan taps during the opening. Most browsers block sound before a tap, and starting the sound engine by itself delayed the score by about 30 ms. It stays silent for a fan who last turned the match sounds off.
+- **It has its own sound:** the bat, the glass and the crowd, mixed from real recordings. Browsers block sound until the first tap, and that is why the opening asks for one. It is silent for a fan who last turned the match sounds off.
+- **The match doesn't wait for it.** It loads and goes live under the opening. The opening does cover the score, once per visit. The sound engine starts only on the tap, because starting it earlier delayed the first ball by about 30 ms.
+- **Nobody is locked out.** Without a tap it goes on by itself after 4 seconds, a second tap skips it, and closing the log-in window shows the match. It doesn't play for a fan whose phone asks for less motion or who came from a link in an email.
 
 ## How the AI is kept honest
 

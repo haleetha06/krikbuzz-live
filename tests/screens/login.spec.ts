@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
+import { skipOpening } from './pretendMatch.ts';
 
 const PASSWORD = 'a-test-password';
 const newEmail = () => `${crypto.randomUUID()}@example.com`;
@@ -7,6 +8,7 @@ const inDialog = (page: Page, name: string) =>
   page.getByRole('dialog').getByRole('button', { name, exact: true });
 
 async function openLogIn(page: Page) {
+  await skipOpening(page);
   await page.goto('/');
   await expect(page.locator('.ball').first()).toBeVisible();
   await page.getByRole('button', { name: 'Log in' }).first().click();
@@ -29,6 +31,7 @@ async function openWithOldLogIn(page: Page, session: string) {
     sessionStorage.setItem('opened', 'yes');
     localStorage.setItem('krikbuzz.session', value);
   }, old);
+  await skipOpening(page);
   await page.goto('/');
   await expect(page.locator('.ball').first()).toBeVisible();
 }
@@ -115,6 +118,7 @@ test('a log-in that runs out on a pick leaves no old message after logging in', 
   await page.route('**/predictions', (route) =>
     hasRunOut ? route.fulfill({ status: 401, json: { error: 'Please log in' } }) : route.continue());
   await page.addInitScript((value) => localStorage.setItem('krikbuzz.session', value), session);
+  await skipOpening(page);
   await page.goto('/');
   await page.getByRole('tab', { name: 'Predict' }).click();
   const bucket = page.getByRole('button', { name: '6–10 runs' });
@@ -132,8 +136,10 @@ test('a log-in that runs out on a pick leaves no old message after logging in', 
 
 test('logging in or out in one tab does the same in the other', async ({ page, context }) => {
   const { session } = await makeAccount(page);
+  await skipOpening(page);
   await page.goto('/');
   const other = await context.newPage();
+  await skipOpening(other);
   await other.goto('/');
   await other.evaluate((value) => localStorage.setItem('krikbuzz.session', value), session);
   const logOut = page.getByRole('button', { name: 'Log out' });

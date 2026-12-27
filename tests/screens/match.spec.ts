@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
+import { skipOpening } from './pretendMatch.ts';
 
 async function signUp(page: Page) {
   await page.getByRole('button', { name: 'Log in' }).first().click();
@@ -12,6 +13,7 @@ async function signUp(page: Page) {
 }
 
 test.beforeEach(async ({ page }) => {
+  await skipOpening(page);
   await page.goto('/');
   await expect(page.locator('.ball').first()).toBeVisible();
 });

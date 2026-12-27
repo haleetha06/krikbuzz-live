@@ -1,10 +1,12 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Browser, type Page, type WebSocketRoute } from '@playwright/test';
+import { skipOpening } from './pretendMatch.ts';
 
 /** Opens the app on a phone of their own, signs up and goes to the chat. */
 async function newFan(browser: Browser, name: string): Promise<Page> {
   const context = await browser.newContext({ reducedMotion: 'reduce' });
   const page = await context.newPage();
+  await skipOpening(page);
   await page.goto('/');
   await expect(page.locator('.ball').first()).toBeVisible();
   await page.getByRole('button', { name: 'Log in' }).first().click();

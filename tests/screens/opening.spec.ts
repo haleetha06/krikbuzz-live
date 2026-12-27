@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { expect, test, type Page } from '@playwright/test';
 import { openAt, twoMatches } from './pretendMatch.ts';
 
@@ -32,58 +33,74 @@ async function watchSounds(page: Page) {
   return () => page.evaluate(() => (window as unknown as { sound: object }).sound);
 }
 
-const signatureLoaded = (page: Page) =>
-  page.waitForEvent('requestfinished', (request) => request.url().endsWith('/signature.mp3'));
+const steps = { flight: 800, cracked: 600 };
 
-test('the score is live and in front while the opening plays, once per visit', async ({ page }) => {
+test('the match goes live under the opening, and then the log-in window opens', async ({ page }) => {
   await stopTime(page);
   const { send } = await openAt(page, balls, first, { opening: true });
-  const dark = page.locator('.opening-dark');
-  await expect(dark).toHaveClass(/flight/);
+  const start = page.getByRole('button', { name: 'Tap to start' });
+  // It covers the whole screen, so nothing of the app shows.
+  expect(await start.boundingBox()).toEqual({ x: 0, y: 0, width: 360, height: 640 });
   send(second);
   await expect(page.locator('.overs')).toContainText(second.score.overs);
-  for (const part of ['.total', '.overs', '.latest']) {
-    const isInFront = await page.locator(part).evaluate((element) => {
-      const { x, y, width, height } = element.getBoundingClientRect();
-      const top = document.elementFromPoint(x + width / 2, y + height / 2);
-      return top?.closest('.board') !== null;
-    });
-    expect(isInFront, part).toBe(true);
-  }
 
-  // From the crack on, the app can be used, and the cracks are behind the score.
-  await page.clock.runFor(650);
-  await expect(dark).toHaveClass(/cracked/);
-  const layerOf = (part: string) =>
-    page.locator(part).evaluate((element) => Number(getComputedStyle(element).zIndex));
-  expect(await layerOf('.opening')).toBeLessThan(await layerOf('.board'));
-  await page.getByRole('button', { name: 'Log in' }).click();
+  await start.click();
+  const opening = page.locator('.opening');
+  await expect(opening).toHaveClass(/flight/);
+  await page.clock.runFor(steps.flight);
+  await expect(opening).toHaveClass(/cracked/);
+  await page.clock.runFor(steps.cracked);
+  await expect(opening).toHaveCount(0); // Nothing is left over the score.
+
+  // A guest can close the log-in window and watch.
   await expect(page.getByRole('dialog')).toBeVisible();
-  await page.clock.runFor(750);
-  await expect(page.locator('.opening')).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(page.locator('.total')).toHaveText(`${second.score.runs}/${second.score.wickets}`);
 
   await page.reload();
   await page.locator('.ball').first().waitFor();
+  await expect(opening).toHaveCount(0);
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+});
+
+test('a fan who is logged in goes straight to the match', async ({ page, request }) => {
+  const fan = { email: `${randomUUID()}@example.com`, password: randomUUID(), name: 'Fan' };
+  const auth = await (await request.post('/api/auth/signup', { data: fan })).text();
+  await page.addInitScript((saved) => localStorage.setItem('krikbuzz.session', saved), auth);
+  await openAt(page, balls, first, { opening: true });
+  await page.locator('.opening').click();
+  await expect(page.locator('.opening')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Log out' })).toBeVisible();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+});
+
+test('the match connects before any sound engine starts, and the tap plays the sound', async ({ page }) => {
+  await stopTime(page);
+  const sound = await watchSounds(page);
+  await openAt(page, balls, first, { opening: true });
+  // The match is live by now. Starting an engine holds the page up, so it must not come first.
+  expect(await sound()).toEqual({ engines: 0, starts: 0 });
+  await page.locator('.opening').click();
+  await expect.poll(sound).toEqual({ engines: 1, starts: 1 });
+  await page.locator('.opening').click(); // A second tap skips the rest.
   await expect(page.locator('.opening')).toHaveCount(0);
 });
 
-test('the match connects before any sound engine starts, and a tap gives the crack its sound', async ({ page }) => {
+test('without a tap the opening goes on by itself, in silence', async ({ page }) => {
   await stopTime(page);
   const sound = await watchSounds(page);
-  const loaded = signatureLoaded(page);
   await openAt(page, balls, first, { opening: true });
-  await loaded;
-  // The match is live by now. Starting an engine holds the page up, so it must not come first.
-  await expect(page.locator('.opening-dark')).toHaveClass(/flight/);
-  expect(await sound()).toEqual({ engines: 0, starts: 0 });
-  await page.locator('.opening-dark').click({ position: { x: 180, y: 600 } });
+  await page.clock.runFor(4000);
+  await expect(page.locator('.opening')).toHaveClass(/flight/);
+  await page.clock.runFor(steps.flight);
   await expect(page.locator('.opening')).toHaveClass(/cracked/);
-  await expect.poll(sound).toEqual({ engines: 1, starts: 1 });
+  await page.clock.runFor(steps.cracked);
+  await expect(page.locator('.opening')).toHaveCount(0);
+  expect(await sound()).toEqual({ engines: 0, starts: 0 });
 });
 
 test('a fan who turned the sound off gets a silent opening', async ({ page }) => {
-  const requests: string[] = [];
-  page.on('request', (request) => requests.push(new URL(request.url()).pathname));
   await openAt(page, balls, first);
   const button = page.getByRole('button', { name: 'Match sounds' });
   await button.click();
@@ -92,24 +109,26 @@ test('a fan who turned the sound off gets a silent opening', async ({ page }) =>
   await expect(button).toHaveAttribute('aria-pressed', 'false');
 
   const next = await page.context().newPage();
+  const requests: string[] = [];
   next.on('request', (request) => requests.push(new URL(request.url()).pathname));
-  await stopTime(next);
+  const sound = await watchSounds(next);
   await openAt(next, balls, first, { opening: true });
-  await next.locator('.opening-dark').click({ position: { x: 180, y: 600 } });
-  await expect(next.locator('.opening')).toHaveClass(/cracked/);
+  await next.locator('.opening').click();
+  await expect(next.locator('.opening')).toHaveCount(0);
+  expect(await sound()).toEqual({ engines: 0, starts: 0 });
   expect(requests).not.toContain('/sounds/signature.mp3');
 });
 
 test('the match opens when the opening’s sound does not load', async ({ page }) => {
   await page.route('**/sounds/**', (route) => route.abort());
   await openAt(page, balls, first, { opening: true });
+  await page.locator('.opening').click();
   await expect(page.locator('.opening')).toHaveCount(0);
   await expect(page.locator('.total')).toHaveText(`${first.score.runs}/${first.score.wickets}`);
 });
 
 test('there is no opening for a fan who asked for less motion', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
-  await stopTime(page);
   await openAt(page, balls, first, { opening: true });
   await expect(page.locator('.opening')).toHaveCount(0);
 });
