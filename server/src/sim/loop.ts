@@ -6,6 +6,8 @@ import type { MatchHub } from '../realtime/hub.ts';
 /** How often to ask for the lock. Short, so a deploy leaves no long gap between balls. */
 const LOCK_RETRY_MS = 200;
 const ERROR_RETRY_MS = 1_000;
+/** Whoever holds the lock and plays no ball for this long is stuck. A healthy one needs 2.5 seconds. */
+const STUCK_MS = 6_000;
 
 interface LoopOptions {
   pool: pg.Pool;
@@ -24,9 +26,19 @@ export function startMatchLoop(options: LoopOptions): () => Promise<void> {
 }
 
 async function run(options: LoopOptions, stopping: AbortSignal): Promise<void> {
+  const { pool, hub } = options;
+  let newestSeq = hub.recent.lastSeq;
+  let newestAt = Date.now();
   while (!stopping.aborted) {
     try {
       await playWhileLocked(options, stopping);
+      if (hub.recent.lastSeq !== newestSeq) {
+        newestSeq = hub.recent.lastSeq;
+        newestAt = Date.now();
+      } else if (Date.now() - newestAt > STUCK_MS) {
+        await freeStuckLock(pool, hub.matchId);
+        newestAt = Date.now();
+      }
       await pause(LOCK_RETRY_MS, stopping);
     } catch (error) {
       if (stopping.aborted) return;
@@ -51,7 +63,7 @@ async function playWhileLocked(options: LoopOptions, stopping: AbortSignal): Pro
   try {
     const { rows } = await lock.query<{ locked: boolean }>(
       'SELECT pg_try_advisory_lock(hashtext($1)) AS locked',
-      [`match loop: ${hub.matchId}`],
+      [lockName(hub.matchId)],
     );
     // Even without the lock, pass on what the other copy has saved to our own fans.
     await hub.catchUpWithDatabase();
@@ -70,6 +82,23 @@ async function playWhileLocked(options: LoopOptions, stopping: AbortSignal): Pro
     lock.release(true);
   }
 }
+
+/**
+ * If the network drops without a word, Postgres can keep our old connection, and the lock with
+ * it, for many minutes. No copy could play a ball in that time, so end that old connection.
+ */
+async function freeStuckLock(pool: pg.Pool, matchId: string): Promise<void> {
+  const { rowCount } = await pool.query(
+    `SELECT pg_terminate_backend(pid) FROM pg_locks
+     WHERE locktype = 'advisory' AND granted AND objsubid = 1
+       AND database = (SELECT oid FROM pg_database WHERE datname = current_database())
+       AND (classid::bigint << 32 | objid::bigint) = hashtext($1)`,
+    [lockName(matchId)],
+  );
+  if (rowCount) console.error('No ball for a while, so a stuck connection was closed');
+}
+
+const lockName = (matchId: string) => `match loop: ${matchId}`;
 
 /** Waits, but returns early when the server is stopping. */
 async function pause(ms: number, stopping: AbortSignal): Promise<void> {
