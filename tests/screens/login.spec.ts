@@ -142,6 +142,22 @@ test('logging in or out in one tab does the same in the other', async ({ page, c
   await expect(logOut).toHaveCount(0);
 });
 
+test('logging in in one tab closes the log-in window in the other', async ({ page, context }) => {
+  const { email } = await makeAccount(page);
+  const other = await context.newPage();
+  await openLogIn(page);
+  await openLogIn(other);
+  await other.getByLabel('Email').fill(email);
+  await other.getByLabel('Password').fill(PASSWORD);
+  await inDialog(other, 'Log in').click();
+  await expect(page.getByRole('button', { name: 'Log out' })).toBeVisible();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  // The window still opens the next time it is needed.
+  await page.getByRole('button', { name: 'Log out' }).click();
+  await page.getByRole('button', { name: 'Log in' }).first().click();
+  await expect(page.getByRole('dialog')).toBeVisible();
+});
+
 test('the log-in window works on a small phone with its keyboard open', async ({ page }) => {
   await openLogIn(page);
   await page.getByLabel('Email').fill(newEmail());

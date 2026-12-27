@@ -58,6 +58,19 @@ test('the link opens the new password form, then the log-in form', async ({ page
   await expect(page.getByRole('heading', { name: 'Log in' })).toBeVisible();
 });
 
+test('logging in in another tab does not close the new password form', async ({ page, context }) => {
+  await page.goto('/#reset=a-token');
+  const other = await context.newPage();
+  await other.goto('/');
+  const signUp = await page.request.post('/api/auth/signup', {
+    data: { email: `${crypto.randomUUID()}@example.com`, password: 'square-cut-6', name: 'Asha' },
+  });
+  await other.evaluate((session) => localStorage.setItem('krikbuzz.session', session), await signUp.text());
+  // The window covers the page, which hides the button from a screen reader but not from this test.
+  await expect(page.getByRole('button', { name: 'Log out', includeHidden: true })).toHaveCount(1);
+  await expect(page.getByRole('heading', { name: 'Choose a new password' })).toBeVisible();
+});
+
 test('an old link is explained by the real server, with a way to get a new one', async ({ page }) => {
   await canSend(page);
   await page.goto('/#reset=made-up');

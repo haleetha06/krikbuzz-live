@@ -72,12 +72,15 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     const follow = ({ key }: StorageEvent) => {
       if (key !== STORAGE_KEY && key !== null) return;
-      setAuth(readSaved());
+      const next = readSaved();
+      setAuth(next);
       setHasExpired(false);
+      // Nothing left to log in to. A window for a new password stays: its link works only once.
+      if (next && !openedToReset) setIsAsking(false);
     };
     window.addEventListener('storage', follow);
     return () => window.removeEventListener('storage', follow);
-  }, []);
+  }, [openedToReset]);
 
   const callAsFan = useCallback(
     async <T,>(path: string, body?: unknown): Promise<T> => {
