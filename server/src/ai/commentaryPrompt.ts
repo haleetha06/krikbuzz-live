@@ -119,11 +119,11 @@ How to write:
 - Give every line in the list its own verbs and its own shape. Do not repeat the lines above.
 
 Rules. A line that breaks one is thrown away:
-- Name the batter. Name nobody who is not in the facts for that ball.
+- Name the batter. Use each player's name only once. Name nobody who is not in the facts for that ball.
 - Include one of the words in each entry of "mustInclude", and claim nothing else. Say "out", "gone" or "wicket" only when the batter is out.
 - Write no digits, and no number except the runs in "event".
 - Mention only this ball. Never use words like first, second, last, another, again, today, win, lead, target or crowd.
-- You cannot see the shot, the type of delivery or where the ball went. Never use words like drive, pull, cut, edge, sweep, block, high, low, drift, pace, fast, spin, straight, deep, point or cover.
+- You cannot see the shot, the type of delivery, where the ball went, the umpire or the fans. Never use words like drive, pull, cut, edge, sweep, block, high, low, drift, pace, fast, spin, straight, deep, point, cover, stands, decision or nobody.
 - Use capital letters only for names and for the first word.
 
 Return one line for every id.`;

@@ -20,7 +20,8 @@ const CLAIMS = {
   caught: /\b(caught|catch|catches)\b/i,
   lbw: /\blbw\b/i,
   'run out': /\brun[ -]out\b/i,
-  stumped: /\bstumped\b/i,
+  // "Oont stumps Bargad" is a stumping, but "hits the stumps" is not, so a name must follow.
+  stumped: /\b([Ss]tump(ed|ing)|STUMPED)\b|\bstumps (?=\p{Lu})/u,
 } as const;
 export type Event = keyof typeof CLAIMS;
 
@@ -39,6 +40,7 @@ const NOT_IN_THE_DATA = [
   /\b(covers?|point|mid-\w+|midwicket|long-\w+|third man|fine leg|square|slips?|gully|straight|deep)\b/i,
   /\b(yorker|bouncer|full toss|googly|spin\w*|swing\w*|seam\w*|pace|fast)\b/i,
   /\b(high|low|air|sky|drift\w*|leg side|off side|overstep\w*|plumb|block\w*|today|tonight|fouls?|everything)\b/i,
+  /\b(nobody|no one|(in|into|to) the stands|umpire\w*|decision|review\w*)\b/i,
   /\b(drives?|drove|driven|pull\w*|cuts?|hook\w*|sweeps?|swept|flick\w*|glanc\w*|edg\w*)\b/i,
 ];
 
@@ -46,7 +48,7 @@ const NOT_IN_THE_DATA = [
 const SENTENCE_STARTS = new Set(
   `a an the and but it its that this there no nothing just only off for from with as what
    out four six one two three single dot wide no-ball bye leg-bye boundary maximum bowled
-   caught stumped lbw run gone wicket quiet tidy good great`.split(/\s+/),
+   caught stumped stumping lbw run gone wicket quiet tidy good great`.split(/\s+/),
 );
 
 /** The bowler does not cause these, so a line about one must not name the bowler. */
@@ -83,7 +85,17 @@ export function problemWith(line: string, ball: Delivery): string | null {
   const stranger = capitalsIn(line).find((word) => !people.includes(word));
   if (stranger) return `"${stranger}" is not on this ball`;
   if (!ball.batter.split(' ').some((name) => line.includes(name))) return 'does not name the batter';
+  const repeated = [ball.batter, ball.bowler, ball.wicket?.fielder].find(
+    (player) => player && timesNamed(line, player) > 1,
+  );
+  if (repeated) return `names ${repeated} twice`;
   return null;
+}
+
+/** A full name counts once. "Jamun watches Jamun run three" makes one player sound like two. */
+function timesNamed(line: string, player: string): number {
+  const eitherName = player.split(' ').join('|');
+  return line.match(new RegExp(`\\b(${player}|${eitherName})\\b`, 'g'))?.length ?? 0;
 }
 
 /** The words with a capital that are not a usual start of a sentence. They should all be names. */

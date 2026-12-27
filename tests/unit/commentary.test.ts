@@ -163,6 +163,39 @@ describe('what the AI is told', () => {
     expect(problemWith('No-ball! Dori concedes a boundary and a foul to Nadi.', hitNoBall)).toBe('"foul" is not in the data');
   });
 
+  // The first three came from the last trial with the real Gemini, with this ball's players.
+  it.each([
+    ['bye', 'Nadi sneaks a bye while nobody is looking.', '"nobody" is not in the data'],
+    ['six', 'Six! Nadi sends Dori into the stands.', '"into the stands" is not in the data'],
+    ['lbw', 'Dori gets Nadi lbw, an absolute out decision!', '"decision" is not in the data'],
+    ['six', 'Six! Nadi stands tall against Dori.', null],
+  ])('refuses scenes that the trial made up, and only those: %s, %s', (event, line, problem) => {
+    const balls: Record<string, Delivery> = {
+      bye: ball({ extras: 1, extraType: 'bye' }),
+      six: ball({ runs: 6 }),
+      lbw: ball({ isWicket: true, wicket: { kind: 'lbw', player: 'Kabir Nadi', fielder: null } }),
+    };
+    expect(problemWith(line, balls[event])).toBe(problem);
+  });
+
+  it('refuses a line that names one player twice', () => {
+    const three = ball({ runs: 3 });
+    expect(problemWith('Three runs! Nadi watches Nadi run three.', three)).toBe('names Kabir Nadi twice');
+    expect(problemWith('Kabir takes three, and Nadi smiles.', three)).toBe('names Kabir Nadi twice');
+    expect(problemWith('Dori sighs as Nadi takes three off Dori.', three)).toBe('names Parth Dori twice');
+    expect(problemWith('Kabir Nadi takes three off Parth Dori.', three)).toBeNull();
+  });
+
+  it('knows a stumping from the stumps', () => {
+    const wicket = (kind: 'stumped' | 'bowled') =>
+      ball({ isWicket: true, wicket: { kind, player: 'Kabir Nadi', fielder: kind === 'stumped' ? 'Neel Samudra' : null } });
+    expect(problemWith('Dori smiles as Samudra stumps Nadi in a flash.', wicket('stumped'))).toBeNull();
+    expect(problemWith('A brilliant stumping by Samudra, and Nadi is gone.', wicket('stumped'))).toBeNull();
+    expect(problemWith('Samudra hits the stumps, and Nadi is gone.', wicket('stumped'))).toBe('does not say "stumped"');
+    expect(problemWith('Bowled! Dori hits the stumps, and Nadi is gone.', wicket('bowled'))).toBeNull();
+    expect(problemWith('Samudra stumps Nadi.', caught)).not.toBeNull();
+  });
+
   it('keeps the bowler out of byes and run outs', () => {
     const bye = ball({ extras: 1, extraType: 'bye' });
     const runOut = ball({ isWicket: true, wicket: { kind: 'run out', player: 'Kabir Nadi', fielder: 'Neel Samudra' } });

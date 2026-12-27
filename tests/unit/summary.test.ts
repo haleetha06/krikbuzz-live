@@ -49,6 +49,14 @@ describe('what the real Gemini wrote in the second trial', () => {
     expect(todo.map((each, index) => book.offer(each, sentences[index]))).toEqual([null, null, null, null]);
   });
 
+  it('has no exclamation mark in the middle of a sentence either', async () => {
+    const sentences = ['What a show! Mohit Lahar made 49 off 24 balls!!', 'Mohit Lahar led the way! with 49 off 24 balls.'];
+    const gemini = { write: async () => ({ innings: [{ id: 0, sentences }] }) };
+    expect(await askForSummaries(gemini as unknown as Gemini, [{ facts: [] }])).toEqual([
+      ['What a show. Mohit Lahar made 49 off 24 balls.', 'Mohit Lahar led the way, with 49 off 24 balls.'],
+    ]);
+  });
+
   it('is still refused with a wrong over, bowler or number', () => {
     const fact = 'The biggest over was over 18, when Alan Jamun gave away 20 runs.';
     expect(rewordingProblem('Over 17 yielded 20 runs off Alan Jamun.', fact)).toBe('the numbers are different');

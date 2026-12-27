@@ -19,7 +19,7 @@ Rules. A sentence that breaks one is thrown away:
 - Keep every full name and team name exactly as it is written, in the same order.
 - Add no fact, no other number and no other name. Do not mention shots, the pitch, the crowd, winning or losing.
 - Begin each sentence with a name, "The" or "Over". Use no other capital letters, except in names.
-- End each sentence with a full stop, never an exclamation mark.
+- End each sentence with a full stop, and never use an exclamation mark.
 - Keep each sentence under 20 words.
 Return 4 sentences for every id.`;
 
@@ -40,6 +40,12 @@ export async function loadSummaries(pool: pg.Pool, summaries: SummaryBook): Prom
   }
 }
 
+/** Turns every "!" into a full stop, or into a comma when the sentence carries on after it. */
+const calm = (sentence: string) =>
+  sentence
+    .replace(/!+(?=\s+\p{Ll})/gu, ',')
+    .replace(/!+/g, '.');
+
 /** Asks for the wording only. Everything it returns must still go through SummaryBook.offer. */
 export async function askForSummaries(gemini: Gemini, todo: { facts: string[] }[]): Promise<string[][]> {
   const { innings } = await gemini.write({
@@ -49,7 +55,7 @@ export async function askForSummaries(gemini: Gemini, todo: { facts: string[] }[
   });
   const byId = new Map(innings.map(({ id, sentences }) => [id, sentences]));
   // The real Gemini ended every sentence with "!", so we also make sure of the calmer voice here.
-  return todo.map((_, id) => (byId.get(id) ?? []).map((sentence) => sentence.trim().replace(/!+$/, '.')));
+  return todo.map((_, id) => (byId.get(id) ?? []).map((sentence) => calm(sentence.trim())));
 }
 
 /** Writes a few of the missing summaries. */
