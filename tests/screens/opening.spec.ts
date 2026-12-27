@@ -132,3 +132,25 @@ test('there is no opening for a fan who asked for less motion', async ({ page })
   await openAt(page, balls, first, { opening: true });
   await expect(page.locator('.opening')).toHaveCount(0);
 });
+
+test('an ad is never covered: ?ad skips the opening, and no log-in window opens over an ad', async ({ page }) => {
+  await stopTime(page);
+  await openAt(page, balls, first, { opening: true });
+  // The ad of an innings break can start while the opening still waits for its tap.
+  await page.getByRole('button', { name: 'See a demo ad' }).evaluate((button: HTMLButtonElement) => button.click());
+  const ad = page.getByRole('dialog', { name: 'Demo ad' });
+  await expect(ad).toBeVisible();
+  for (const lasts of [4000, steps.flight, steps.cracked]) {
+    await page.clock.runFor(lasts);
+    await page.waitForTimeout(100); // The next step starts its own timer.
+  }
+  await expect(page.locator('.opening')).toHaveCount(0);
+  await expect(page.locator('dialog[open]')).toHaveCount(1);
+  await expect(ad).toBeVisible();
+
+  await page.evaluate(() => sessionStorage.clear());
+  await page.goto('/?ad');
+  await expect(ad).toBeVisible();
+  await expect(page.locator('.opening')).toHaveCount(0);
+  await expect(page.locator('dialog[open]')).toHaveCount(1);
+});

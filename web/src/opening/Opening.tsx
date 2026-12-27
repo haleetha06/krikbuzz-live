@@ -16,9 +16,9 @@ type Step = keyof typeof STEPS | 'over';
 
 const SEEN_KEY = 'krikbuzz.opening';
 
-/** Once per visit, and never for a fan who asked for less motion or came from an email link. */
+/** Once per visit. Never with less motion, from an email link, or on ?ad, which shows the ad at once. */
 function shouldPlay(): boolean {
-  if (resetToken || confirmToken) return false;
+  if (resetToken || confirmToken || new URLSearchParams(location.search).has('ad')) return false;
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) return false;
   try {
     return sessionStorage.getItem(SEEN_KEY) === null;
@@ -49,8 +49,10 @@ export function Opening() {
     } catch {
       // It was readable a moment ago. At worst the opening plays again.
     }
-    // Closing the window shows the match, which needs no log-in. Offline, nobody can log in.
-    if (!user && navigator.onLine) askToLogIn();
+    // Closing the window shows the match, which needs no log-in. Offline, nobody can log in. An ad
+    // may have started meanwhile, and nothing may cover the score under it.
+    const isBusy = document.querySelector('dialog[open]') !== null;
+    if (!user && navigator.onLine && !isBusy) askToLogIn();
   }
 
   useEffect(() => {

@@ -165,7 +165,7 @@ The app opens on a full screen that says "Tap to start". Then a bat far away hit
 
 - **It has its own sound:** the bat, the glass and the crowd, mixed from real recordings. Browsers block sound until the first tap, and that is why the opening asks for one. It is silent for a fan who last turned the match sounds off.
 - **The match doesn't wait for it.** It loads and goes live under the opening. The opening does cover the score, once per visit. The sound engine starts only on the tap, because starting it earlier delayed the first ball by about 30 ms.
-- **Nobody is locked out.** Without a tap it goes on by itself after 4 seconds, a second tap skips it, and closing the log-in window shows the match. It doesn't play for a fan whose phone asks for less motion or who came from a link in an email.
+- **Nobody is locked out.** Without a tap it goes on by itself after 4 seconds, a second tap skips it, and closing the log-in window shows the match. It doesn't play for a fan whose phone asks for less motion or who came from a link in an email. It never covers an ad's score: `/?ad` skips the opening, and the log-in window doesn't open over an ad.
 
 ## How the AI is kept honest
 
