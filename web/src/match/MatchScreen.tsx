@@ -3,6 +3,8 @@ import { lazy, Suspense, useCallback, useEffect, useMemo, useState, type FocusEv
 import { toast, Toaster } from 'sonner';
 import { useSession } from '../account/session.tsx';
 import { LoadProblem } from '../tabs/LoadProblem.tsx';
+import { SoundButton } from '../sound/SoundButton.tsx';
+import { useSound } from '../sound/useSound.ts';
 import { cheeringFor, teamsOf } from '../team/choice.ts';
 import { reactionTo, resultToShow } from '../team/mood.ts';
 import { ResultCard } from '../team/ResultCard.tsx';
@@ -54,6 +56,7 @@ export function MatchScreen({ matchId }: { matchId: string }) {
     () => (lastBall && cheering && !isSaved ? reactionTo(lastBall, cheering) : null),
     [lastBall, cheering, isSaved],
   );
+  const sound = useSound(lastBall, reaction);
   const spoken = useAlerts(lastBall, reaction);
   const ended = balls && !isSaved ? resultToShow(balls, choice) : null;
   const result = ended?.last.run === closedResult ? null : ended;
@@ -100,6 +103,7 @@ export function MatchScreen({ matchId }: { matchId: string }) {
       <header>
         <h1>Krikbuzz Live</h1>
         <span className="simulation">Live simulation</span>
+        <SoundButton isOn={sound.isOn} onToggle={sound.toggle} />
         <TeamPicker cheering={cheering} playing={lastBall ? teamsOf(lastBall) : []} />
         <button type="button" onClick={user ? logOut : askToLogIn}>
           {user ? 'Log out' : 'Log in'}

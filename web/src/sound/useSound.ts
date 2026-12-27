@@ -1,0 +1,46 @@
+import { useEffect, useRef, useState } from 'react';
+import { toast } from 'sonner';
+import type { BallMessage } from '../../../shared/messages.ts';
+import type { Reaction } from '../team/mood.ts';
+import { soundsFor } from './choose.ts';
+import { SoundPlayer } from './player.ts';
+
+/**
+ * The match sounds. They are off on every visit until the fan taps the button. A browser needs
+ * that tap anyway, and nobody wants a crowd to roar in class.
+ */
+export function useSound(lastBall: BallMessage | null, reaction: Reaction | null) {
+  const [player, setPlayer] = useState<SoundPlayer | null>(null);
+  const previousSeq = useRef<number | null>(null);
+
+  function toggle() {
+    if (player) return setPlayer(null);
+    const started = new SoundPlayer();
+    setPlayer(started);
+    void started.start().then((hasSound) => {
+      if (hasSound) return;
+      setPlayer((current) => (current === started ? null : current));
+      toast.error('The sound didn’t load. Try again.');
+    });
+  }
+
+  useEffect(() => {
+    if (!player) return;
+    const handleVisibility = () => player.setHidden(document.hidden);
+    document.addEventListener('visibilitychange', handleVisibility);
+    return () => {
+      document.removeEventListener('visibilitychange', handleVisibility);
+      player.stop();
+    };
+  }, [player]);
+
+  useEffect(() => {
+    if (!lastBall) return;
+    // After a replay, or when only the fan's team changes, the last ball is old news.
+    const isNew = previousSeq.current === lastBall.seq - 1;
+    previousSeq.current = lastBall.seq;
+    if (isNew) player?.playBall(soundsFor(lastBall, reaction));
+  }, [lastBall, reaction, player]);
+
+  return { isOn: player !== null, toggle };
+}

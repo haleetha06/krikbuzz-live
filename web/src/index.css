@@ -152,6 +152,7 @@ header {
 h1 {
   font: var(--display);
   font-size: 1.5rem;
+  white-space: nowrap;
 }
 
 .simulation {
@@ -160,11 +161,38 @@ h1 {
 }
 
 header > button {
+  flex: none;
   margin-left: auto;
   padding: 0 0.25rem;
   background: none;
   text-decoration: underline;
   text-underline-offset: 0.2em;
+}
+
+header > .sound-button {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 2.75rem;
+  color: var(--ink-soft);
+}
+
+.sound-button[aria-pressed='true'] {
+  color: var(--lime);
+}
+
+.sound-button svg {
+  width: 1.5rem;
+  height: 1.5rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.sound-button .speaker {
+  fill: currentColor;
 }
 
 main {
