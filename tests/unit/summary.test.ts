@@ -26,6 +26,12 @@ describe('the check on AI summaries', () => {
     expect(rewordingProblem(line, fact)).not.toBeNull();
   });
 
+  it('lets a bowler have bowled well, but bowls no batter out', () => {
+    const bowling = 'Bilal Imli had the best bowling, 3/34 in 4.0 overs.';
+    expect(rewordingProblem('Bilal Imli bowled well for 3/34 in 4.0 overs.', bowling)).toBeNull();
+    expect(rewordingProblem('Mohit Lahar was bowled after 49 off 24 balls.', fact)).toBe('"bowled" is not in the facts');
+  });
+
   it('refuses a result that is turned around', () => {
     expect(rewordingProblem('Banyan Tigers lost by 5 runs.', 'Banyan Tigers won by 5 runs.')).not.toBeNull();
   });

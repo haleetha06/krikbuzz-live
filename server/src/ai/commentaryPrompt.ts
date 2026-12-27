@@ -121,6 +121,7 @@ How to write:
 Rules. A line that breaks one is thrown away:
 - Name the batter. Use each player's name only once. Name nobody who is not in the facts for that ball.
 - Include one of the words in each entry of "mustInclude", and claim nothing else. Say "out", "gone" or "wicket" only when the batter is out.
+- Say "bowled" only when the event is "bowled", as in "Rao is bowled". For any other ball, the bowler "delivers" it or "sends it down".
 - Write no digits, and no number except the runs in "event".
 - Mention only this ball. Never use words like first, second, last, another, again, today, win, lead, target or crowd.
 - You cannot see the shot, the type of delivery, where the ball went, the umpire or the fans. Never use words like drive, pull, cut, edge, sweep, block, high, low, drift, pace, fast, spin, straight, deep, point, cover, stands, decision or nobody.
@@ -134,6 +135,7 @@ const CLUMSY = [
   // Beside a name, these read like one more person.
   /\bthe (batter|batsman|bowler|fielder|striker)\b/i,
   /\bwhat happen(s|ed)\b/i,
+  /\b(bowled|caught|stumped) dismissal\b/i,
 ];
 
 /** Returns why a line is too clumsy to use, or null. Facts are checked in lineCheck.ts. */

@@ -151,6 +151,7 @@ describe('what the AI is told', () => {
     'What happened is a wide, and Neel Samudra smiles.',
     'The bowler bowls a dot ball to Neel Samudra.',
     'The batter watches a wide sail past Neel Samudra safely.',
+    'Gopal Chandan delivers a bowled dismissal.',
   ])('refuses clumsy wording: %s', (line) => {
     expect(clumsiness(line)).not.toBeNull();
   });
@@ -194,6 +195,23 @@ describe('what the AI is told', () => {
     expect(problemWith('Samudra hits the stumps, and Nadi is gone.', wicket('stumped'))).toBe('does not say "stumped"');
     expect(problemWith('Bowled! Dori hits the stumps, and Nadi is gone.', wicket('bowled'))).toBeNull();
     expect(problemWith('Samudra stumps Nadi.', caught)).not.toBeNull();
+  });
+
+  it('counts names with special characters', () => {
+    const four = ball({ runs: 4, batter: 'Leo (Jr) Nadi', bowler: "Parth O'Dori" });
+    expect(problemWith('Four! Nadi hits it, and Nadi smiles.', four)).toBe('names Leo (Jr) Nadi twice');
+  });
+
+  it('knows a ball that is bowled from a batter who is bowled', () => {
+    const noBall = ball({ extras: 1, extraType: 'no-ball', isLegal: false });
+    const wide = ball({ extras: 1, extraType: 'wide', isLegal: false });
+    const bowled = ball({ isWicket: true, wicket: { kind: 'bowled', player: 'Kabir Nadi', fielder: null } });
+    expect(problemWith('Nadi enjoys a no-ball bowled by Dori.', noBall)).toBeNull();
+    expect(problemWith('Dori bowled a wide, and Nadi smiles.', wide)).toBeNull();
+    expect(problemWith('Nadi is bowled by Dori, what a moment!', bowled)).toBeNull();
+    for (const line of ['Dot ball! Nadi is bowled by Dori.', 'Dot ball! Dori bowled a helpless Nadi.']) {
+      expect(problemWith(line, dot)).toBe('says "bowled", which did not happen');
+    }
   });
 
   it('keeps the bowler out of byes and run outs', () => {

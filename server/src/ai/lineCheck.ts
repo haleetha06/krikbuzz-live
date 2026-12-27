@@ -16,7 +16,8 @@ const CLAIMS = {
   'no-ball': /\bno-ball\b/i,
   bye: /(?<!leg-)\bbyes?\b/i,
   'leg-bye': /\bleg-byes?\b/i,
-  bowled: /\bbowled\b/i,
+  // In "a no-ball bowled by Paal" or "Paal bowled a wide", nobody is out.
+  bowled: /(?<!\b(no-ball|wide|dot ball|delivery) )\bbowled\b(?! an? (no-ball|wide|dot ball|delivery)\b)/i,
   caught: /\b(caught|catch|catches)\b/i,
   lbw: /\blbw\b/i,
   'run out': /\brun[ -]out\b/i,
@@ -94,8 +95,9 @@ export function problemWith(line: string, ball: Delivery): string | null {
 
 /** A full name counts once. "Jamun watches Jamun run three" makes one player sound like two. */
 function timesNamed(line: string, player: string): number {
-  const eitherName = player.split(' ').join('|');
-  return line.match(new RegExp(`\\b(${player}|${eitherName})\\b`, 'g'))?.length ?? 0;
+  // A name may hold characters that mean something in a pattern, such as "(" or ".".
+  const names = [player, ...player.split(' ')].map((name) => name.replace(/[\\^$.*+?()[\]{}|]/g, '\\$&')).join('|');
+  return line.match(new RegExp(`(?<!\\p{L})(${names})(?!\\p{L})`, 'gu'))?.length ?? 0;
 }
 
 /** The words with a capital that are not a usual start of a sentence. They should all be names. */
@@ -124,9 +126,11 @@ export function rewordingProblem(line: string, fact: string): string | null {
   if (stranger) return `"${stranger}" is not in the facts`;
   if (namesIn(line).join() !== namesIn(fact).join()) return 'the names are different';
 
+  // "had the best bowling" may become "bowled well". That sentence names only bowlers.
+  const said = fact.toLowerCase().replace('bowling', 'bowling bowled');
   const claims = [...Object.values(CLAIMS), ...NOT_IN_THE_DATA, CLAIMS_A_WICKET, REVERSES_THE_RESULT];
   const invented = claims.map((words) => line.match(words)?.[0]).find(
-    (word) => word && !fact.toLowerCase().includes(word.toLowerCase()),
+    (word) => word && !said.includes(word.toLowerCase()),
   );
   return invented ? `"${invented}" is not in the facts` : null;
 }
