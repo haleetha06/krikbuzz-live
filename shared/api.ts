@@ -39,6 +39,19 @@ export interface AuthResponse {
   user: User;
 }
 
+/** GET /api/auth/email: what the app may offer. */
+export interface AccountEmailResponse {
+  /** False when no email service is set up, or when it has just failed. */
+  canSend: boolean;
+  /** Null when nobody is logged in. */
+  isConfirmed: boolean | null;
+}
+
+/** POST /api/auth/forgot {email}, the same whether or not the account exists. */
+export interface SentResponse {
+  sent: true;
+}
+
 /** What an admin gets back after asking for balls to be played at once. */
 export interface SimulateResponse {
   matchId: string;

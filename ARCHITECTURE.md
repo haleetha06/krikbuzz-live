@@ -80,8 +80,13 @@ Two separate parts, so that an old score can never pass for a live one:
 ## Accounts
 
 - Passwords are stored as scrypt hashes, each with its own random salt. They are hashed one at a time, so a rush of log-ins cannot take the processor away from the live feed.
-- A login token holds only the user's id. The server reads the role from the database on every request, so changing the token cannot make someone an admin.
+- A login token holds only the user's id and a version number. The server reads the role from the database on every request, so changing the token cannot make someone an admin.
 - Ten wrong passwords for one email block it for 15 minutes. Only wrong ones count, so logging in often never blocks anyone. The cost is that a stranger who knows an email can block its owner for a while.
+- A failed log-in says "Wrong email or password" whether or not the account exists, and takes as long either way. The app then offers to sign up with the same email. Sign-up does have to say when an email is taken, so this slows down guessing who has an account but cannot stop it.
+- **Forgot password** emails a link with 32 random bytes. The database keeps only its SHA-256 hash. The link works once, for 30 minutes, and setting the new password ends every earlier login by raising the account's version number. The answer to "forgot password" goes out before the server looks for the account, so neither its words nor its timing say whether one exists. The token comes after a `#`, which browsers never send to a server, so it is in no log.
+- Emails go over HTTPS to a Google Apps Script in our own account (`auth/mailer.ts`). If one fails, the app stops offering emails for 10 minutes. The limits are 3 an hour for one inbox and 10 for one address, kept in memory.
+- **Confirming an email** is offered after logging in, and never blocks anything. It is sent only when the fan asks, because made-up addresses would use up the 100 emails a day.
+- We kept our own login code because the API's shape is fixed and Supabase's built-in emails reach only the project's own team.
 - One address can send 6,000 requests a minute. Fans can share the address of one of Render's proxies, so the server counts by the fan's own address, which Cloudflare puts in the `CF-Connecting-IP` header.
 - The app keeps the token in the browser's `localStorage`. A script injected into the page could read it, so the app never inserts text from fans as HTML. An `HttpOnly` cookie would hide it from scripts, but the API has to accept a Bearer token.
 - Sign-up always creates a fan. The one admin comes from the server's settings.
@@ -161,7 +166,8 @@ None of this is built. The free plan covers only one server that is always on.
 | `matches` | One row per match: its newest `seq`, run and ball. This is the row that balls and predictions lock. |
 | `script_balls` | Every ball of the 8 simulated matches, in full |
 | `balls` | Every ball played: `seq`, time, and which script ball it was |
-| `users` | Email, name, password hash and role |
+| `users` | Email, name, password hash, role, login version, and when the email was confirmed |
+| `email_links` | Hashes of the emailed links that have not been used |
 | `predictions` | One row per fan per over. The `leaderboard` view adds up the points. |
 | `chat_messages` | Messages that passed the checks |
 | `rooms`, `room_members`, `room_messages` | Chat rooms, who is in them, and their messages that passed the checks |

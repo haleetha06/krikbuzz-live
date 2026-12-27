@@ -47,6 +47,9 @@ export function usePredictions(matchId: string, live: LiveMatch, onPickAgain: ((
     setPredictions(answer.predictions);
   }, [callAsFan, path]);
 
+  // "Please log in" is out of date once the fan has.
+  useEffect(() => setProblem(''), [user]);
+
   // Loads after logging in and after every reconnect, and clears after logging out.
   useEffect(() => {
     if (user) load().catch((error: unknown) => setProblem(errorText(error)));

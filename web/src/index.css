@@ -1265,6 +1265,24 @@ input::placeholder {
   gap: 0.25rem;
 }
 
+/* A button that belongs to the box sits beside its label, but the Tab key reaches the box first. */
+.field:has(> input + button) {
+  grid-template-columns: 1fr auto;
+}
+
+.field > input,
+.field > .problem {
+  grid-column: 1 / -1;
+}
+
+.field > input + button {
+  grid-area: 1 / 2;
+}
+
+.field:has(> input + button) > label {
+  align-self: center;
+}
+
 /* A short screen, usually because the keyboard is open: keep only the score itself. */
 @media (max-height: 30rem) {
   .players,

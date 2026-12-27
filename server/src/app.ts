@@ -6,11 +6,14 @@ import type pg from 'pg';
 import type { ErrorResponse } from '../../shared/api.ts';
 import { MatchQuestions } from './ai/ask.ts';
 import type { Gemini } from './ai/gemini.ts';
+import { LoginLimit } from './auth/loginLimit.ts';
+import type { Mailer } from './auth/mailer.ts';
 import { requireAdmin, requireUser } from './auth/middleware.ts';
 import type { Tokens } from './auth/tokens.ts';
 import { MessageCheck } from './chat/messageCheck.ts';
 import type { BallStore } from './db/balls.ts';
 import { ChatStore } from './db/chat.ts';
+import { EmailLinkStore } from './db/emailLinks.ts';
 import type { PredictionStore } from './db/predictions.ts';
 import type { RoomStore } from './db/rooms.ts';
 import type { UserStore } from './db/users.ts';
@@ -20,6 +23,7 @@ import type { MatchHub } from './realtime/hub.ts';
 import { askRoutes } from './routes/ask.ts';
 import type { LiveLeaderboard } from './realtime/liveLeaderboard.ts';
 import type { RoomHub } from './realtime/roomHub.ts';
+import { accountEmailRoutes } from './routes/accountEmail.ts';
 import { authRoutes } from './routes/auth.ts';
 import { chatRoutes } from './routes/chat.ts';
 import { matchRoutes } from './routes/matches.ts';
@@ -47,6 +51,8 @@ interface AppOptions {
   leaderboards: Map<string, LiveLeaderboard>;
   rooms: RoomStore;
   roomHub: RoomHub;
+  mailer?: Mailer;
+  appUrl: string;
 }
 
 /** Builds the API and serves the web page. */
@@ -71,7 +77,16 @@ export function createApp(options: AppOptions): express.Express {
   const loggedIn = requireUser(users, tokens);
   const check = new MessageCheck(gemini);
   app.use('/api', limitPerMinute(MAX_REQUESTS_PER_MINUTE));
-  app.use('/api/auth', limitPerMinute(MAX_LOGINS_PER_MINUTE), authRoutes(users, tokens));
+  const loginLimit = new LoginLimit();
+  const { mailer, appUrl } = options;
+  app.use(
+    '/api/auth',
+    limitPerMinute(MAX_LOGINS_PER_MINUTE),
+    authRoutes(users, tokens, loginLimit),
+    accountEmailRoutes({
+      users, tokens, links: new EmailLinkStore(pool), loggedIn, loginLimit, roomHub, mailer, appUrl,
+    }),
+  );
   app.use('/api/matches', matchRoutes(options));
   app.use('/api/matches', predictionRoutes({ loggedIn, tokens, predictions, leaderboards }));
   app.use(
