@@ -10,7 +10,8 @@ import {
   teamsOf,
   type TeamName,
 } from '../../web/src/team/choice.ts';
-import { justEnded, reactionTo, resultFor } from '../../web/src/team/mood.ts';
+import { justEnded, reactionTo, resultFor, resultToShow } from '../../web/src/team/mood.ts';
+import { describeCard, fileName, shareText, winCardFor } from '../../web/src/team/winCard.ts';
 
 /** A whole simulated match, as the app receives it. */
 function matchBalls(script: number, run = 1): BallMessage[] {
@@ -117,6 +118,17 @@ describe('the end of a match', () => {
     expect(justEnded([])).toBeNull();
   });
 
+  it('stays longer for a win, so there is time to share it', () => {
+    const kites = { ...NO_CHOICE, team: 'Harbour Kites' as const };
+    const tigers = { ...NO_CHOICE, team: 'Banyan Tigers' as const };
+    expect(resultToShow(upTo(3), kites)).toEqual({ last, team: 'Harbour Kites', isWin: true });
+    expect(resultToShow(upTo(3), tigers)).toEqual({ last, team: 'Banyan Tigers', isWin: false });
+    expect(resultToShow(upTo(10), kites)?.last).toBe(last);
+    expect(resultToShow(upTo(10), tigers)).toBeNull();
+    expect(resultToShow(upTo(11), kites)).toBeNull();
+    expect(resultToShow(match, NO_CHOICE)).toBeNull();
+  });
+
   it('names the best players of the fan’s own team, from the balls alone', () => {
     const result = resultFor(upTo(1), last, 'Banyan Tigers');
     expect(result.outcome).toBe('loss');
@@ -134,5 +146,48 @@ describe('the end of a match', () => {
     const { topScorer, bestBowler } = resultFor(match.slice(30), last, 'Harbour Kites');
     expect(topScorer).toBeNull(); // Their batting is cut short.
     expect(bestBowler).not.toBeNull(); // Their bowling is all there.
+  });
+});
+
+describe('the win card', () => {
+  const cardOf = (balls: BallMessage[], end: BallMessage, team: TeamName) =>
+    winCardFor(balls, end, team, resultFor(balls, end, team));
+
+  it('has the real result, both scores and the heroes of a team that defended its total', () => {
+    const card = cardOf(match, last, 'Harbour Kites');
+    const first = match.findLast(({ innings }) => innings === 1)!;
+    const { topScorer, bestBowler } = resultFor(match, last, 'Harbour Kites');
+    expect(card).toEqual({
+      team: 'Harbour Kites',
+      margin: 'won by 6 runs',
+      wonWith: 'ball',
+      scores: [
+        { team: 'Harbour Kites', score: `152/${first.score.wickets}`, overs: first.score.overs },
+        { team: 'Banyan Tigers', score: `146/${last.score.wickets}`, overs: last.score.overs },
+      ],
+      heroes: [
+        `${topScorer!.name} ${topScorer!.runs} (${topScorer!.balls})`,
+        `${bestBowler!.name} ${bestBowler!.wickets}/${bestBowler!.runs}`,
+      ],
+    });
+    expect(describeCard(card)).toContain('Hurray! Harbour Kites won by 6 runs. Harbour Kites 152/');
+    expect(shareText(card, 'https://example.com')).toMatch(/^Hurray! Harbour Kites won by 6 runs.*simulated.*https:\/\/example\.com$/);
+    expect(fileName(card)).toBe('harbour-kites-won.jpg');
+  });
+
+  it('knows a win with the bat', () => {
+    const chased = Array.from({ length: 8 }, (_, index) => matchBalls(index + 1))
+      .find((balls) => balls.at(-1)!.score.runs >= balls.at(-1)!.target!)!;
+    const end = chased.at(-1)!;
+    const card = cardOf(chased, end, end.battingTeam as TeamName);
+    expect(card.wonWith).toBe('bat');
+    expect(card.margin).toMatch(/^won by \d+ wickets?$/);
+  });
+
+  it('leaves out what it does not know when the first innings is missing', () => {
+    const second = match.filter(({ innings }) => innings === 2);
+    const card = cardOf(second, last, 'Harbour Kites');
+    expect(card.scores[0]).toEqual({ team: 'Harbour Kites', score: '152', overs: '' });
+    expect(card.heroes).toHaveLength(1); // The bowler. The batting is not there.
   });
 });

@@ -99,10 +99,12 @@ A fan can pick a favourite team, with or without an account. The app then takes 
 | Their six, or a wicket they take | Confetti and floodlights in the team's colour, and a line such as "What a hit, Neel Samudra!" |
 | Their four | The team's colour and a short cheer |
 | They lose a wicket, or are hit for a boundary | The lights soften: "Deep breath. 6 wickets still in hand." |
-| They win or lose | A result card with their own top scorer and best bowler. It stays for 3 overs of the next match, or until it is closed. |
+| They win | "Hurray!", and a win card: a picture of the team with the trophy, both scores and their best players. The fan can share it to any app or save it. It stays for 10 overs of the next match, or until it is closed. |
+| They lose or tie | A result card with their own top scorer and best bowler. It stays for 3 overs. |
 
 - **The score never waits.** The message comes from the ball that is already on screen, with no request to the server. Confetti is drawn behind the score and keeps to the sides. The next ball ends any celebration. The result card pushes the feed down and does not cover it.
 - **Every name and number comes from the balls** (`team/mood.ts`), not from AI. If the app doesn't have every ball of an innings, it names no best player.
+- **The win card is drawn on the fan's phone** (`team/winPicture.ts`), with no AI image, photo or upload. That code loads only after a win, and draws a second after the winning ball. Share opens the phone's own share menu, and only shows where the browser can share pictures. Save works everywhere. The card says that the match is simulated, because the picture travels without the app.
 - **If a fan's team is not playing**, the app asks which side to back for that match only.
 - **To change the look**, edit `team/team.css`. It holds the team colours and what each mood looks like.
 
