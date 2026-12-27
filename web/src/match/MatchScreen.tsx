@@ -1,10 +1,10 @@
 import * as Tabs from '@radix-ui/react-tabs';
-import { lazy, Suspense, useCallback, useMemo, useState } from 'react';
-import { Toaster } from 'sonner';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useState, type FocusEvent } from 'react';
+import { toast, Toaster } from 'sonner';
 import { useSession } from '../account/session.tsx';
 import { LoadProblem } from '../tabs/LoadProblem.tsx';
 import { cheeringFor, teamsOf } from '../team/choice.ts';
-import { justEnded, reactionTo } from '../team/mood.ts';
+import { reactionTo, resultToShow } from '../team/mood.ts';
 import { ResultCard } from '../team/ResultCard.tsx';
 import { TeamPicker } from '../team/TeamPicker.tsx';
 import { TeamPrompt } from '../team/TeamPrompt.tsx';
@@ -29,6 +29,15 @@ type Tab = keyof typeof TABS;
 /** Above the tabs, and nearly as wide as the phone. */
 const TOAST_OFFSET = { bottom: 72, left: 12, right: 12 };
 
+/**
+ * The arrow keys open the tab they reach. A message that closes also gives the focus back to the
+ * tab it came from, and that must not open the old tab again.
+ */
+function keepTab(event: FocusEvent) {
+  const from = event.relatedTarget;
+  if (!(from instanceof Element && from.role === 'tab')) event.preventDefault();
+}
+
 export function MatchScreen({ matchId }: { matchId: string }) {
   const { user, askToLogIn, logOut } = useSession();
   const live = useMatch(matchId);
@@ -46,22 +55,29 @@ export function MatchScreen({ matchId }: { matchId: string }) {
     [lastBall, cheering, isSaved],
   );
   const spoken = useAlerts(lastBall, reaction);
-  const ended = balls && !isSaved ? justEnded(balls) : null;
-  const endedTeam = ended?.run === closedResult ? null : cheeringFor(choice, ended);
+  const ended = balls && !isSaved ? resultToShow(balls, choice) : null;
+  const result = ended?.last.run === closedResult ? null : ended;
   // On a laptop the feed is always on the left, so it needs no tab.
   const tab = isWide && chosenTab === 'live' ? 'predict' : chosenTab;
+  const wonRun = result?.isWin ? result.last.run : null;
+  // The card is above the feed, so a fan on another tab is told about it.
+  useEffect(() => {
+    if (wonRun === null || isWide || tab === 'live') return;
+    toast('Hurray! Your win card is ready', { action: { label: 'See it', onClick: () => setTab('live') } });
+  }, [wonRun]); // Once for each win, and not again when the tab changes.
   const predictions = usePredictions(matchId, live, tab === 'predict' ? null : openPredict);
   const tabs = Object.entries(TABS).filter(([value]) => !isWide || value !== 'live');
 
   const feed = (
     <>
       {user?.role === 'admin' && <AdminControls matchId={matchId} />}
-      {balls && ended && endedTeam ? (
+      {balls && result ? (
         <ResultCard
+          key={`${result.last.seq} ${result.team}`}
           balls={balls}
-          last={ended}
-          team={endedTeam}
-          onClose={() => setClosedResult(ended.run)}
+          last={result.last}
+          team={result.team}
+          onClose={() => setClosedResult(result.last.run)}
         />
       ) : (
         lastBall && !cheering && !isSaved && <TeamPrompt ball={lastBall} />
@@ -113,7 +129,7 @@ export function MatchScreen({ matchId }: { matchId: string }) {
 
         <Tabs.List className="tabs" aria-label="Match">
           {tabs.map(([value, label]) => (
-            <Tabs.Trigger key={value} value={value}>{label}</Tabs.Trigger>
+            <Tabs.Trigger key={value} value={value} onFocus={keepTab}>{label}</Tabs.Trigger>
           ))}
         </Tabs.List>
       </main>

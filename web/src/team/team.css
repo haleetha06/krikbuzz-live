@@ -252,7 +252,7 @@ header .team-chip + button {
   font-weight: 600;
 }
 
-.result-card button {
+.result-card > button {
   position: absolute;
   top: 0.375rem;
   right: 0.375rem;
@@ -275,7 +275,8 @@ header .team-chip + button {
     color: inherit;
   }
 
-  button {
+  button,
+  a {
     color: var(--ink);
     background: var(--on-team);
   }
@@ -285,6 +286,92 @@ header .team-chip + button {
     animation-duration: 2.2s;
     animation-iteration-count: 2;
   }
+}
+
+/* The picture of a win: a small one beside the words, which grows when it is tapped. */
+.result-card[data-outcome='win']:has(.win-share) {
+  grid-template-columns: 5.5rem 1fr;
+  column-gap: 0.75rem;
+  align-items: start;
+  padding: 0.5rem 0.625rem;
+
+  > :not(button, .confetti) {
+    grid-column: 2;
+  }
+
+  > h2 {
+    padding-right: 2.75rem;
+  }
+
+  > .summary {
+    line-height: 1.25;
+  }
+
+  > .win-share {
+    display: contents;
+  }
+}
+
+/* On a phone the best players are only on the picture, so the newest ball still fits below. */
+@media (max-width: 47.99rem) {
+  .result-card:has(.win-share) > ul {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+}
+
+.result-card .win-picture {
+  grid-row: 1 / 5;
+  grid-column: 1;
+  align-self: center;
+  aspect-ratio: 4 / 5;
+  width: 100%;
+  padding: 0;
+  overflow: hidden;
+  border: 2px solid var(--on-team);
+}
+
+.win-picture img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.win-actions {
+  display: flex;
+  grid-column: 2;
+  gap: 0.5rem;
+  min-height: 2.75rem;
+  margin-top: 0.375rem;
+  align-items: center;
+}
+
+.win-actions > :is(button, a) {
+  display: grid;
+  flex: 1;
+  place-items: center;
+  min-height: 2.75rem;
+  font-weight: 600;
+  text-decoration: none;
+  border-radius: 0.625rem;
+}
+
+/* Grown, it takes the whole width, below the words and the buttons. */
+.result-card[data-outcome='win']:has([data-big]) > :is(h2, .summary, ul),
+.win-share[data-big] > .win-actions {
+  grid-column: 1 / -1;
+}
+
+.result-card .win-share[data-big] > .win-picture {
+  grid-row: auto;
+  grid-column: 1 / -1;
+  order: 1;
+  justify-self: center;
+  margin-top: 0.5rem;
+  max-width: 24rem;
 }
 
 /* Predictions */
