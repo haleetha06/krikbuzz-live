@@ -131,7 +131,7 @@ The speaker button at the top turns on the sound of a ground: a quiet crowd, the
 
 - **Real recordings, not generated.** The crowd was recorded in the stands at a Twenty20 match, and the bat in a practice net. The stumps are wooden sticks thrown together, because we found no free recording of real stumps. All of them are CC0, and [CREDITS.md](web/public/sounds/CREDITS.md) lists who recorded each one.
 - **Off until the fan taps the button**, on every visit.
-- **The score never waits.** The files, about 360 KB together, are downloaded only after that tap. If they don't load, the match goes on without them.
+- **The score never waits.** The files, about 360 KB together, are downloaded only after that tap. If they don't load or play, the match goes on without them.
 - **Sounds never pile up.** A new crowd reaction fades out the last one, balls missed while away are silent, and so is a hidden page.
 
 ## How the AI is kept honest

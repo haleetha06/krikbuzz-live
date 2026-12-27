@@ -68,3 +68,46 @@ test('the score goes on when the sounds do not load', async ({ page }) => {
   send(six);
   await expect(page.locator('.total')).toHaveText(`${six.score.runs}/${six.score.wickets}`);
 });
+
+test('the score goes on when the browser fails to play a sound', async ({ page }) => {
+  const warnings: string[] = [];
+  page.on('console', (message) => message.type() === 'warning' && warnings.push(message.text()));
+  await page.addInitScript(() => {
+    const start = AudioBufferSourceNode.prototype.start;
+    AudioBufferSourceNode.prototype.start = function (...when) {
+      if (!this.loop) throw new Error('Broken on purpose');
+      return start.apply(this, when);
+    };
+  });
+  const { send } = await openAt(page, balls, before);
+  const loaded = page.waitForEvent('requestfinished', (request) => request.url().endsWith('/crowd.mp3'));
+  await page.getByRole('button', { name: 'Match sounds' }).click();
+  await loaded;
+  await page.waitForTimeout(500); // The browser still has to decode the files.
+  send(six);
+  await expect.poll(() => warnings.join()).toContain('Broken on purpose');
+  await expect(page.locator('.total')).toHaveText(`${six.score.runs}/${six.score.wickets}`);
+  const next = balls[six.seq];
+  send(next);
+  await expect(page.locator('.overs')).toContainText(next.score.overs);
+});
+
+test.describe('on an iPhone', () => {
+  test.use({
+    userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.5 Mobile/15E148 Safari/604.1',
+  });
+
+  test('the first tap on the sound button mentions silent mode, and later ones do not', async ({ page }) => {
+    await openAt(page, balls, before);
+    const button = page.getByRole('button', { name: 'Match sounds' });
+    const hint = page.getByText('Turn off silent mode.');
+    await button.click();
+    await expect(hint).toBeVisible();
+    await page.reload();
+    const loaded = page.waitForEvent('requestfinished', (request) => request.url().endsWith('/crowd.mp3'));
+    await button.click();
+    await loaded;
+    await page.waitForTimeout(500);
+    expect(await hint.count()).toBe(0); // Not toHaveCount, which would wait for it to go away.
+  });
+});
