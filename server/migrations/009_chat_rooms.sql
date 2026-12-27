@@ -1,5 +1,4 @@
 -- Chat rooms. Only new tables, so nothing that is already stored changes.
--- (007 and 008 belong to the innings summary. The files run once each, in any order.)
 CREATE TABLE rooms (
   id         uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   name       text NOT NULL CHECK (char_length(name) BETWEEN 1 AND 30),

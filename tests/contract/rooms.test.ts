@@ -93,6 +93,17 @@ describe('making and joining a room', () => {
     expect((await request('/rooms', ravi)).body).toEqual({ rooms: [joined.body.room] });
   });
 
+  it('keeps the rooms with the account, so they are there on another phone', async () => {
+    const account = { email: `${randomUUID()}@example.com`, password: 'cover-drive-4' };
+    const first = await request('/auth/signup', undefined, { ...account, name: 'Asha' });
+    const room = await newRoom(first.body.token);
+    await say(room, first.body.token, 'from my first phone');
+
+    const { token } = (await request('/auth/login', undefined, account)).body;
+    expect((await request('/rooms', token)).body.rooms).toEqual([room]);
+    expect((await history(room, token)).body.messages).toHaveLength(1);
+  });
+
   it('has a room for the fans of every team', async () => {
     const token = await newToken();
     for (const { name } of TEAMS) {
