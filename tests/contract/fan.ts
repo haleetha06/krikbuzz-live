@@ -2,8 +2,10 @@ import { WebSocket } from 'ws';
 import type {
   BallMessage,
   ChatMessage,
+  ClientMessage,
   HistoryMessage,
   LeaderboardMessage,
+  RoomMessage,
   ServerMessage,
 } from '../../shared/messages.ts';
 
@@ -11,6 +13,9 @@ import type {
 export class Fan {
   readonly balls: BallMessage[] = [];
   readonly chat: ChatMessage[] = [];
+  readonly roomChat: RoomMessage[] = [];
+  /** The ids of the rooms the server has opened for this fan. */
+  readonly openRooms: string[] = [];
   readonly leaderboards: LeaderboardMessage[] = [];
   history: HistoryMessage | null = null;
   readonly closed: Promise<{ code: number; reason: string }>;
@@ -22,6 +27,8 @@ export class Fan {
       const message = JSON.parse(data.toString()) as ServerMessage;
       if (message.type === 'ball') this.balls.push(message);
       if (message.type === 'chat') this.chat.push(message.message);
+      if (message.type === 'room-chat') this.roomChat.push(message.message);
+      if (message.type === 'room-ready') this.openRooms.push(message.roomId);
       if (message.type === 'leaderboard') this.leaderboards.push(message);
       if (message.type === 'history') this.history = message;
     });
@@ -32,6 +39,10 @@ export class Fan {
 
   get seqs(): number[] {
     return this.balls.map((ball) => ball.seq);
+  }
+
+  send(message: ClientMessage): void {
+    this.socket.send(JSON.stringify(message));
   }
 
   leave(): void {

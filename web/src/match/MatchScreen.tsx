@@ -1,10 +1,14 @@
 import * as Tabs from '@radix-ui/react-tabs';
-import { lazy, Suspense, useCallback, useMemo, useState } from 'react';
-import { Toaster } from 'sonner';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useState, type FocusEvent } from 'react';
+import { toast, Toaster } from 'sonner';
 import { useSession } from '../account/session.tsx';
+import { ErrorBoundary, PartProblem } from '../ErrorBoundary.tsx';
+import { EVERYONE } from '../tabs/chatPlace.ts';
 import { LoadProblem } from '../tabs/LoadProblem.tsx';
+import { SoundButton } from '../sound/SoundButton.tsx';
+import { useSound } from '../sound/useSound.ts';
 import { cheeringFor, teamsOf } from '../team/choice.ts';
-import { justEnded, reactionTo } from '../team/mood.ts';
+import { reactionTo, resultToShow } from '../team/mood.ts';
 import { ResultCard } from '../team/ResultCard.tsx';
 import { TeamPicker } from '../team/TeamPicker.tsx';
 import { TeamPrompt } from '../team/TeamPrompt.tsx';
@@ -26,8 +30,19 @@ const AskTab = lazy(() => import('../tabs/AskTab.tsx'));
 const TABS = { live: 'Live', predict: 'Predict', leaders: 'Leaders', chat: 'Chat', ask: 'Ask' };
 type Tab = keyof typeof TABS;
 
+const BROKEN_PART = <PartProblem text="This part isn’t working, but the score still is." />;
+
 /** Above the tabs, and nearly as wide as the phone. */
 const TOAST_OFFSET = { bottom: 72, left: 12, right: 12 };
+
+/**
+ * The arrow keys open the tab they reach. A message that closes also gives the focus back to the
+ * tab it came from, and that must not open the old tab again.
+ */
+function keepTab(event: FocusEvent) {
+  const from = event.relatedTarget;
+  if (!(from instanceof Element && from.role === 'tab')) event.preventDefault();
+}
 
 export function MatchScreen({ matchId }: { matchId: string }) {
   const { user, askToLogIn, logOut } = useSession();
@@ -37,6 +52,8 @@ export function MatchScreen({ matchId }: { matchId: string }) {
   const isWide = useIsWide();
   const [chosenTab, setTab] = useState<Tab>('live');
   const [closedResult, setClosedResult] = useState(0);
+  /** Kept here, so a fan who looks at another tab comes back to the same chat room. */
+  const [chatPlace, setChatPlace] = useState(EVERYONE);
   const openPredict = useCallback(() => setTab('predict'), []);
 
   const cheering = cheeringFor(choice, lastBall);
@@ -45,24 +62,33 @@ export function MatchScreen({ matchId }: { matchId: string }) {
     () => (lastBall && cheering && !isSaved ? reactionTo(lastBall, cheering) : null),
     [lastBall, cheering, isSaved],
   );
+  const sound = useSound(lastBall, reaction);
   const spoken = useAlerts(lastBall, reaction);
-  const ended = balls && !isSaved ? justEnded(balls) : null;
-  const endedTeam = ended?.run === closedResult ? null : cheeringFor(choice, ended);
+  const ended = balls && !isSaved ? resultToShow(balls, choice) : null;
+  const result = ended?.last.run === closedResult ? null : ended;
   // On a laptop the feed is always on the left, so it needs no tab.
   const tab = isWide && chosenTab === 'live' ? 'predict' : chosenTab;
+  const wonRun = result?.isWin ? result.last.run : null;
+  // The card is above the feed, so a fan on another tab is told about it.
+  useEffect(() => {
+    if (wonRun === null || isWide || tab === 'live') return;
+    toast('Hurray! Your win card is ready', { action: { label: 'See it', onClick: () => setTab('live') } });
+  }, [wonRun]); // Once for each win, and not again when the tab changes.
   const predictions = usePredictions(matchId, live, tab === 'predict' ? null : openPredict);
   const tabs = Object.entries(TABS).filter(([value]) => !isWide || value !== 'live');
 
   const feed = (
-    <>
+    <ErrorBoundary fallback={BROKEN_PART}>
       {user?.role === 'admin' && <AdminControls matchId={matchId} />}
-      {balls && ended && endedTeam ? (
-        <ResultCard
-          balls={balls}
-          last={ended}
-          team={endedTeam}
-          onClose={() => setClosedResult(ended.run)}
-        />
+      {balls && result ? (
+        <ErrorBoundary key={`${result.last.seq} ${result.team}`} fallback={null}>
+          <ResultCard
+            balls={balls}
+            last={result.last}
+            team={result.team}
+            onClose={() => setClosedResult(result.last.run)}
+          />
+        </ErrorBoundary>
       ) : (
         lastBall && !cheering && !isSaved && <TeamPrompt ball={lastBall} />
       )}
@@ -71,7 +97,7 @@ export function MatchScreen({ matchId }: { matchId: string }) {
       ) : (
         <Feed balls={balls} missed={missed} onDismissMissed={live.dismissMissed} />
       )}
-    </>
+    </ErrorBoundary>
   );
 
   return (
@@ -84,7 +110,10 @@ export function MatchScreen({ matchId }: { matchId: string }) {
       <header>
         <h1>Krikbuzz Live</h1>
         <span className="simulation">Live simulation</span>
-        <TeamPicker cheering={cheering} playing={lastBall ? teamsOf(lastBall) : []} />
+        <SoundButton isOn={sound.isOn} onToggle={sound.toggle} />
+        <ErrorBoundary fallback={null}>
+          <TeamPicker cheering={cheering} playing={lastBall ? teamsOf(lastBall) : []} />
+        </ErrorBoundary>
         <button type="button" onClick={user ? logOut : askToLogIn}>
           {user ? 'Log out' : 'Log in'}
         </button>
@@ -95,25 +124,30 @@ export function MatchScreen({ matchId }: { matchId: string }) {
         <p className="sr-only" aria-live="polite">{spoken}</p>
         {isWide && <div className="feed-column" tabIndex={0}>{feed}</div>}
         <Tabs.Content className="panel" value={tab}>
-          <Suspense fallback={<p role="status" className="quiet">Loading…</p>}>
-            {tab === 'live' && feed}
-            {tab === 'predict' &&
-              (isSaved ? (
-                <p className="quiet">You can predict again when you are back online.</p>
-              ) : lastBall ? (
-                <PredictTab lastBall={lastBall} balls={balls ?? []} {...predictions} />
-              ) : (
-                <p className="quiet">Predictions open when the match has loaded.</p>
-              ))}
-            {tab === 'leaders' && <LeadersTab matchId={matchId} live={live} />}
-            {tab === 'chat' && <ChatTab matchId={matchId} live={live} />}
-            {tab === 'ask' && <AskTab matchId={matchId} />}
-          </Suspense>
+          {/* The key gives the next tab a fresh start after one breaks. */}
+          <ErrorBoundary key={tab} fallback={BROKEN_PART}>
+            <Suspense fallback={<p role="status" className="quiet">Loading…</p>}>
+              {tab === 'live' && feed}
+              {tab === 'predict' &&
+                (isSaved ? (
+                  <p className="quiet">You can predict again when you are back online.</p>
+                ) : lastBall ? (
+                  <PredictTab lastBall={lastBall} balls={balls ?? []} {...predictions} />
+                ) : (
+                  <p className="quiet">Predictions open when the match has loaded.</p>
+                ))}
+              {tab === 'leaders' && <LeadersTab matchId={matchId} live={live} />}
+              {tab === 'chat' && (
+                <ChatTab matchId={matchId} live={live} place={chatPlace} onPlace={setChatPlace} />
+              )}
+              {tab === 'ask' && <AskTab matchId={matchId} />}
+            </Suspense>
+          </ErrorBoundary>
         </Tabs.Content>
 
         <Tabs.List className="tabs" aria-label="Match">
           {tabs.map(([value, label]) => (
-            <Tabs.Trigger key={value} value={value}>{label}</Tabs.Trigger>
+            <Tabs.Trigger key={value} value={value} onFocus={keepTab}>{label}</Tabs.Trigger>
           ))}
         </Tabs.List>
       </main>

@@ -1,5 +1,5 @@
 // Keeps one fan connected to the live feed of one match, and reconnects when the network drops.
-import type { BallMessage, ServerMessage } from '../../../shared/messages.ts';
+import type { BallMessage, ClientMessage, ServerMessage } from '../../../shared/messages.ts';
 
 /** A ball comes every 2.5 seconds, so this much silence means the connection is dead. */
 const SILENCE_MS = 8_000;
@@ -63,6 +63,11 @@ export class MatchConnection {
     this.socket.close();
     this.socket = null;
     this.handlers.onLive(false);
+  }
+
+  /** Does nothing while disconnected. Whoever needs an answer sends it again when we are live. */
+  send(message: ClientMessage): void {
+    if (this.socket?.readyState === WebSocket.OPEN) this.socket.send(JSON.stringify(message));
   }
 
   private receive(message: ServerMessage): void {

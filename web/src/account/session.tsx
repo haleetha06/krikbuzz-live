@@ -7,6 +7,8 @@ const STORAGE_KEY = 'krikbuzz.session';
 
 interface Session {
   user: User | null;
+  /** Only for opening a chat room on the live connection. For the API, use callAsFan. */
+  token: string | null;
   /** Opens the log-in window. */
   askToLogIn(): void;
   logOut(): void;
@@ -70,6 +72,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const session = useMemo<Session>(
     () => ({
       user: auth?.user ?? null,
+      token: auth?.token ?? null,
       askToLogIn: () => setIsAsking(true),
       logOut: () => change(null),
       callAsFan,

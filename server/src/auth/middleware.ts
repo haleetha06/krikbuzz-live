@@ -7,7 +7,7 @@ import type { Tokens } from './tokens.ts';
 /** The user id in the request's token, or null when there is no valid token. */
 export function userIdFrom(req: Request, tokens: Tokens): string | null {
   const [scheme, token] = (req.headers.authorization ?? '').split(' ');
-  return scheme.toLowerCase() === 'bearer' && token ? tokens.read(token) : null;
+  return scheme.toLowerCase() === 'bearer' && token ? (tokens.read(token)?.userId ?? null) : null;
 }
 
 /** Lets a request through only with a valid token. Routes after it can call currentUser. */
