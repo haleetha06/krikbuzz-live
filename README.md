@@ -48,6 +48,7 @@ While changing code, run `npm run dev:server` and `npm run dev:web` in two termi
 | `web/src/match` | The scoreboard, the ball feed, and the connection that keeps them live |
 | `web/src/tabs` | Predict, Leaders, Chat and Ask |
 | `web/src/team` | The fan's favourite team: picking it, and the celebrations and kind words |
+| `web/src/sound` | The match sounds and the button that turns them on |
 | `web/src/account` | Sign-up, log-in and who is logged in |
 | `shared` | Types used by both the server and the web app |
 | `tests` | Automated tests |
@@ -106,6 +107,15 @@ A fan can pick a favourite team, with or without an account. The app then takes 
 - **To change the look**, edit `team/team.css`. It holds the team colours and what each mood looks like.
 
 **Known limit:** the team is saved in the browser, not in the account, so a fan picks it again on another phone.
+
+## Match sounds
+
+The speaker button at the top turns on the sound of a ground: a quiet crowd, the bat, the stumps, and a crowd that takes the side of the fan's team. It cheers their six and their wickets, groans when they lose one, and roars when they win. With no team picked, it cheers every big moment.
+
+- **Real recordings, not generated.** The crowd was recorded in the stands at a Twenty20 match, and the bat in a practice net. The stumps are wooden sticks thrown together, because we found no free recording of real stumps. All of them are CC0, and [CREDITS.md](web/public/sounds/CREDITS.md) lists who recorded each one.
+- **Off until the fan taps the button**, on every visit.
+- **The score never waits.** The files, about 360 KB together, are downloaded only after that tap. If they don't load, the match goes on without them.
+- **Sounds never pile up.** A new crowd reaction fades out the last one, balls missed while away are silent, and so is a hidden page.
 
 ## How the AI is kept honest
 
