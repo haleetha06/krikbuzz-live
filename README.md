@@ -4,6 +4,8 @@ A phone-first live match centre for **simulated** cricket matches. Every match, 
 
 A demo match never stops: a new ball every 2.5 seconds reaches every connected fan, with a line of commentary. Fans can predict the next over, climb a live leaderboard, talk in a moderated chat and "Ask the match".
 
+They can also make private chat rooms, back a team and share a win card, turn on match sounds, and open the last scorecard with no network. A demo ad shows how the score can stay visible while an ad plays.
+
 **Live app:** https://krikbuzz-live-s80p.onrender.com
 
 [ARCHITECTURE.md](ARCHITECTURE.md) explains how it works, what would break first with 100,000 fans, and what has and has not been measured. [Where AI was used](#where-ai-was-used) says what AI did in this project.
@@ -98,6 +100,13 @@ Beside the chat for everyone, a fan can make a room and share its 6-character co
 
 **Known limits:** anyone with the code can join, and there is no way to remove a member. New members can read the room's newest 50 messages. The app does not show which rooms have unread messages. Anyone can join a team's room, because the team is a choice, not something we can check.
 
+## Logging in
+
+- **A failed log-in** keeps what was typed and offers to sign up with the same email. Signing up with an email that is taken offers to log in instead.
+- The password can be shown, and is hidden again before it is sent.
+- Logging in or out in one tab does the same in the others.
+- **"Forgot password?" appears only when the server has an email sender**, which is an optional setting. Without one, the window doesn't offer it, and everything else works.
+
 ## Predictions
 
 - A fan picks how many runs an over will bring, extras included. Any later over of the match is open until its first ball.
@@ -154,17 +163,18 @@ The AI is Google's Gemini, on its free tier. Without a `GEMINI_API_KEY` the app 
 
 ## Where AI was used
 
-AI did a lot of the work on this project. This section says what it did, what people decided, and how its work was checked.
+AI did a lot of the work on this project. This section says what it did, what was decided by a person, and how the AI's work was checked.
 
-| Part | What people did | What AI did |
+| Part | Decided or done by a person | Done by AI |
 | --- | --- | --- |
-| Plan | Set the priorities (user experience and speed first) and a budget of $0, and approved the plan | Claude wrote the plan and suggested the tech stack, the data model, the reconnect design and the AI guardrails |
-| User research | Brought notes and a research report on what fans say about cricket apps | Claude opened some of its sources and suggested small features from it. The evidence is a few individual reviews, so it is a hint and not proof. |
-| Code, tests and documents | Asked for each part, and decided what was merged | Claude wrote them, as pull requests |
-| Look and features | Brought the design references, and the idea of celebrating with a fan's team and comforting them | Claude designed and built the screens |
-| Checks on pull requests | Asked for automatic checks on every change | Claude suggested which ones, and wrote the ones in this repo |
-| Review | Had a second Claude Code, on a personal computer, review the pull requests, and sent its findings back to be fixed | The second Claude reviewed most of the pull requests, not all of them |
-| Going online | Created the accounts and entered the secrets | Claude wrote the Render file, the 50-fan test and the instructions |
+| Plan | The priorities (user experience and speed first), a budget of $0, and approving the plan | Claude wrote the plan and suggested the tech stack, the data model, the reconnect design and the AI guardrails |
+| User research | Bringing notes and a research report on what fans say about cricket apps | Claude opened some of its sources and suggested small features from it. The evidence is a few individual reviews, so it is a hint and not proof. |
+| Features | The ideas for chat rooms with codes and team rooms, the win card, celebrating with a fan's team, and keeping the score visible during an ad | Claude worked out the details and built them |
+| Look | The design references, and turning down versions | Claude designed and built the screens |
+| Code, tests and documents | Asking for each part, and deciding what was merged | Claude wrote them, as pull requests |
+| Checks on pull requests | Asking for automatic checks on every change | Claude suggested which ones, and wrote the ones in this repo |
+| Review | Having a second Claude Code, on a personal computer, review the pull requests, and sending its findings back to be fixed | The second Claude reviewed most of the pull requests, not all of them |
+| Going online | Creating the accounts and entering the secrets | Claude wrote the Render file, the 50-fan test and the instructions |
 
 The commits are in the repository owner's name. Claude wrote the code in them.
 
@@ -174,6 +184,8 @@ The commits are in the repository owner's name. Claude wrote the code in them.
 - **Reconnecting fans could delay the live ball.** Replays shared database connections with the match. The review caught it, and the match now has its own connection.
 - **A repeated ball.** When a new copy of the server took over, a fan could get the same ball twice. A test of that handover found it.
 - **Correct log-ins counted as wrong ones.** Many log-ins to one account at the same moment could be refused. The review caught it, and now only wrong passwords count.
+- **Tamil abuse got through the chat.** The word list and Gemini's instructions covered only English, Hindi and Hinglish. A Tamil swear word in the live chat showed the gap, and both now cover Tamil.
+- **Commentary that copied our hints.** In a trial, about a third of Gemini's lines opened with words from our own instructions, such as "What happened is". Each ball now comes with the exact words to start with.
 
 The writer and the main reviewer are both Claude, so they can miss the same things. That is why the automated tests and the 50-fan test on the live link matter.
 
@@ -181,7 +193,7 @@ The writer and the main reviewer are both Claude, so they can miss the same thin
 
 Google's Gemini writes commentary lines, rewords the innings summary, picks the topic of a question in "Ask the match", and judges whether a chat message is abusive. The app also works without it.
 
-AI is not used for the score, the order of the balls, prediction points, the leaderboard, log-in, or any statistic a fan sees. Our code does all of that. [How the AI is kept honest](#how-the-ai-is-kept-honest) explains the checks.
+AI is not used for the score, the order of the balls, prediction points, the leaderboard, log-in, the win card, the match sounds, or any statistic a fan sees. [How the AI is kept honest](#how-the-ai-is-kept-honest) explains the checks.
 
 ## The screens
 
