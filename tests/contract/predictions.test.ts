@@ -6,6 +6,7 @@ import type { AuthResponse, LeaderboardEntry, Prediction } from '../../shared/ap
 import type { BallMessage } from '../../shared/messages.ts';
 import { BUCKETS, endsInnings, endsOver, nextOver, pointsFor } from '../../shared/predictions.ts';
 import { CommentaryBook } from '../../server/src/ai/commentary.ts';
+import { SummaryBook } from '../../server/src/ai/summary.ts';
 import { ensureAdmin } from '../../server/src/auth/admin.ts';
 import { BallStore } from '../../server/src/db/balls.ts';
 import { createPool } from '../../server/src/db/pool.ts';
@@ -129,7 +130,7 @@ describe('POST /api/matches/:id/predictions', () => {
     const next = await finishOver();
     const fan = await newFan();
     const scripts = await loadScripts(pool);
-    const balls = new BallStore(pool, scripts, new CommentaryBook(scripts));
+    const balls = new BallStore(pool, scripts, new CommentaryBook(scripts), new SummaryBook(scripts));
     const connection = await pool.connect();
     try {
       await connection.query('BEGIN');
