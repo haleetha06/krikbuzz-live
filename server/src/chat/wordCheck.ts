@@ -1,4 +1,5 @@
-// The first moderation step: finds clear abuse with a word list, in English, Hindi and Hinglish.
+// The first moderation step: finds clear abuse with a word list, in English, Hindi and Tamil,
+// also when Hindi and Tamil are typed in English letters.
 // It is instant and needs no AI. The AI check catches abuse that uses none of these words.
 
 /** Blocked wherever they appear, even inside a longer word. */
@@ -6,6 +7,8 @@ const STEMS = [
   'fuck', 'nigger', 'faggot',
   'chutiy', 'chootiy', 'madarchod', 'maderchod', 'behenchod', 'behnchod', 'bhenchod', 'bahenchod',
   'bhosdi', 'bhosadi', 'चूतिय', 'चुतिय', 'मादरचोद', 'बहनचोद', 'भेनचोद', 'भोसड',
+  'thevidiya', 'thevdiya', 'thevadiya', 'thevudiya', 'thayoli',
+  'தேவிடியா', 'தேவுடியா', 'தேவடியா', 'தாயோளி', 'புண்டை', 'ஊம்பு', 'கண்டாரஓழி', 'கண்டாரோழி',
 ];
 
 /** Blocked only as whole words, because they can be part of a harmless word or name. */
@@ -16,6 +19,13 @@ const WHOLE_WORDS = [
   'kutte', 'kutiya', 'lavda', 'lavde', 'lauda', 'laude', 'bsdk', 'bkl', 'mkc', 'chinki',
   'रंडी', 'रण्डी', 'गांडू', 'गाँडू', 'हरामी', 'हरामखोर', 'हरामजादा', 'हरामजादे', 'कमीना', 'कमीने',
   'कुत्ते', 'कुतिया', 'चोद', 'लौड़ा', 'लौड़े',
+  // Left out on purpose, because they are also everyday words: "otha" (single), "sunni" (a Muslim
+  // group), "panni" (having done), "potta" (if put), "kuthi" (jump) and "மயிர்" (hair).
+  'mairu', 'mayiru', 'mayru', 'mairuda', 'mayiruda', 'mairandi', 'mayirandi',
+  'punda', 'pundai', 'pundamavan', 'pundamavane', 'kenapunda', 'koothi', 'koodhi', 'kenakoothi',
+  'oombu', 'oombuda', 'oombi', 'ngotha', 'ngoththa', 'ongotha', 'ommala', 'ngommala', 'kandaroli',
+  'மயிரு', 'மயிறு', 'மசுரு', 'மயிராண்டி', 'புண்ட', 'கூதி', 'ஊம்பி', 'ஓத்தா', 'ங்கோத்தா', 'ஙோத்தா',
+  'ஒம்மால', 'ங்கொம்மால', 'ஙொம்மால', 'வேசி', 'நாயே',
 ];
 
 /** Blocked only when aimed at someone: "you idiot" is abuse, "an idiotic shot" is not. */
@@ -28,6 +38,8 @@ const PHRASES = [
   /\bi hate (you|u)\b/,
   /\bteri (ma+|behe?n) k[aio]\b/,
   /\b(behe?n|bhen) ke l[ao]u?d[ae]\b/,
+  // Tamil: "poda naaye" (get lost, you dog). On its own, "naaye" can be Hindi for "new".
+  /\b(po+da|po+di|de+i|theru|sori) na+y[ea]y?\b/,
 ];
 
 const LOOKALIKES: Record<string, string> = {

@@ -88,7 +88,7 @@ Two separate parts, so that an old score can never pass for a live one:
 
 ## Chat
 
-A message goes through four steps, cheapest first: a word list in English, Hindi and Hinglish; the limit of 5 messages in 10 seconds; the Gemini check; and then saving and sending. A message blocked as abuse gets 422 and is never stored.
+A message goes through four steps, cheapest first: a word list in English, Hindi and Tamil, in both scripts; the limit of 5 messages in 10 seconds; the Gemini check; and then saving and sending. A message blocked as abuse gets 422 and is never stored.
 
 If Gemini fails or takes over 2.5 seconds, the message is allowed, because the word list has already passed it. This keeps chat working without AI. The cost is that abuse with no listed word gets through while the AI is down.
 
