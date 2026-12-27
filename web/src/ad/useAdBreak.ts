@@ -29,5 +29,14 @@ export function useAdBreak(lastBall: BallMessage | null, isFree: boolean) {
   }, [lastBall]);
   useEffect(() => () => clearTimeout(timer.current), []);
 
-  return { isOn, start: () => setIsOn(true), stop: () => setIsOn(false) };
+  function stop() {
+    setIsOn(false);
+    // Without this, a reload would play the ad again.
+    const address = new URL(location.href);
+    if (!address.searchParams.has('ad')) return;
+    address.searchParams.delete('ad');
+    history.replaceState(history.state, '', address);
+  }
+
+  return { isOn, start: () => setIsOn(true), stop };
 }

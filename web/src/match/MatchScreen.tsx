@@ -54,8 +54,9 @@ export function MatchScreen({ matchId }: { matchId: string }) {
   const tab = isWide && chosenTab === 'live' ? 'predict' : chosenTab;
   const predictions = usePredictions(matchId, live, tab === 'predict' ? null : openPredict);
   const tabs = Object.entries(TABS).filter(([value]) => !isWide || value !== 'live');
-  // Only on the Live tab, so an ad never interrupts a prediction, a message or a question.
-  const ad = useAdBreak(lastBall, chosenTab === 'live' && !isSaved);
+  // Only on the Live tab, so an ad never interrupts a prediction, a message or a question. A wide
+  // screen always has one of those open beside the feed, so there it plays only when asked for.
+  const ad = useAdBreak(lastBall, tab === 'live' && !isSaved);
 
   const feed = (
     <>

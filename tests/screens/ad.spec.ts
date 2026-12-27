@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
+import type { Prediction } from '../../shared/api.ts';
 import type { BallMessage } from '../../shared/messages.ts';
 import { openAt, twoMatches } from './pretendMatch.ts';
 
@@ -86,6 +87,40 @@ test('the ad does not interrupt a fan who is on another tab', async ({ page }) =
   await expect(ad(page)).toBeHidden();
 });
 
+test('the ad does not open over the Predict panel of a wide screen', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const { send } = await openAt(page, balls, beforeEnd);
+  await expect(page.getByRole('tab', { name: 'Predict' })).toHaveAttribute('aria-selected', 'true');
+  send(endOfInnings);
+  await page.waitForTimeout(3_000);
+  await expect(ad(page)).toBeHidden();
+  // It still plays when asked for.
+  await page.getByRole('button', { name: 'See a demo ad' }).click();
+  await expect(ad(page)).toBeVisible();
+});
+
+test('a prediction’s result waits for the ad to go', async ({ page }) => {
+  const pick: Prediction = {
+    matchId: 'demo', run: 1, innings: 1, over: 20, bucket: '6-10', status: 'pending', overRuns: null, points: null,
+  };
+  let predictions = [pick];
+  const user = { id: '1', name: 'Test fan', email: 'fan@example.com', role: 'fan' };
+  await page.addInitScript((auth) => localStorage.setItem('krikbuzz.session', auth), JSON.stringify({ token: 'x', user }));
+  await page.route('**/api/matches/demo/predictions', (route) => route.fulfill({ json: { predictions } }));
+  const { send } = await openAt(page, balls, beforeEnd);
+  await page.getByRole('button', { name: 'See a demo ad' }).click();
+
+  predictions = [{ ...pick, status: 'scored', overRuns: 8, points: 10 }];
+  const answer = page.waitForResponse('**/predictions');
+  send(endOfInnings);
+  send({ type: 'leaderboard', matchId: 'demo', ballSeq: endOfInnings.seq, leaderboard: [] });
+  await answer;
+  await page.waitForTimeout(500);
+  await expect(page.getByText('Spot on!')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Close ad' }).click();
+  await expect(page.getByText('Spot on! +10 points')).toBeVisible();
+});
+
 test('a lost connection is said beside the score, and Escape closes the ad', async ({ page }) => {
   let cut = () => {};
   let isOffline = false;
@@ -102,12 +137,15 @@ test('a lost connection is said beside the score, and Escape closes the ad', asy
   await expect(ad(page).getByText('Reconnecting…')).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(ad(page)).toBeHidden();
+  // So that a reload does not play it again.
+  await expect(page).toHaveURL('/');
 });
 
 test('the ad passes the accessibility check', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await openAt(page, balls, beforeEnd);
   await page.getByRole('button', { name: 'See a demo ad' }).click();
+  await expect(ad(page)).toHaveAccessibleName('Demo ad, ends by itself in 15 seconds');
   await expect(page.getByRole('button', { name: 'Close ad' })).toBeFocused();
   const { violations } = await new AxeBuilder({ page }).analyze();
   expect(violations.map(({ id, nodes }) => [id, nodes[0].html])).toEqual([]);
