@@ -4,6 +4,7 @@ import type { BallMessage } from '../../../shared/messages.ts';
 import type { Reaction } from '../team/mood.ts';
 import { isIPhone } from '../isIPhone.ts';
 import { soundsFor } from './choose.ts';
+import { rememberMuted } from './muted.ts';
 import { SoundPlayer } from './player.ts';
 
 const HINT_KEY = 'krikbuzz.sound-hint';
@@ -28,6 +29,7 @@ export function useSound(lastBall: BallMessage | null, reaction: Reaction | null
   const previousSeq = useRef<number | null>(null);
 
   function toggle() {
+    rememberMuted(player !== null);
     if (player) return setPlayer(null);
     const started = new SoundPlayer();
     setPlayer(started);

@@ -53,6 +53,7 @@ While changing code, run `npm run dev:server` and `npm run dev:web` in two termi
 | `web/src/match` | The scoreboard, the ball feed, and the connection that keeps them live |
 | `web/src/tabs` | Predict, Leaders, Chat with its rooms, and Ask |
 | `web/src/team` | The fan's favourite team: picking it, and the celebrations and kind words |
+| `web/src/opening` | The opening: a bat hits the ball at the screen, which cracks |
 | `web/src/sound` | The match sounds and the button that turns them on |
 | `web/src/account` | Sign-up, log-in and who is logged in |
 | `web/src/ad` | The demo ad and the small live score under it |
@@ -153,10 +154,18 @@ A fan can pick a favourite team, with or without an account. The app then takes 
 The speaker button at the top turns on the sound of a ground: a quiet crowd, the bat, the stumps, and a crowd that takes the side of the fan's team. It cheers their six and their wickets, groans when they lose one, and roars when they win. With no team picked, it cheers every big moment.
 
 - **Real recordings, not generated.** The crowd was recorded in the stands at a Twenty20 match, and the bat in a practice net. The stumps are wooden sticks thrown together, because we found no free recording of real stumps. All of them are CC0, and [CREDITS.md](web/public/sounds/CREDITS.md) lists who recorded each one.
-- **Off until the fan taps the button**, on every visit.
+- **Off until the fan taps the button**, on every visit. The only other sound is the short one in [the opening](#the-opening).
 - **During the demo ad, only the ad is heard:** tea being poured, also a real recording. The crowd and the bat go silent, and come back when the ad ends. With the sound off, the ad is silent too.
 - **The score never waits.** The files, about 470 KB together, are downloaded only after that tap. If they don't load or play, the match goes on without them.
 - **Sounds never pile up.** A new crowd reaction fades out the last one, balls missed while away are silent, and so is a hidden page.
+
+## The opening
+
+The app opens on a full screen that says "Tap to start". Then a bat far away hits the green ball, which flies at the fan and cracks the screen from the inside, in 1.4 seconds. After it comes the log-in window, or the match for a fan who is logged in.
+
+- **It has its own sound:** the bat, the glass and the crowd, mixed from real recordings. Browsers block sound until the first tap, and that is why the opening asks for one. It is silent for a fan who last turned the match sounds off.
+- **The match doesn't wait for it.** It loads and goes live under the opening. The opening does cover the score, once per visit. The sound engine starts only on the tap, because starting it earlier delayed the first ball by about 30 ms.
+- **Nobody is locked out.** Without a tap it goes on by itself after 4 seconds, a second tap skips it, and closing the log-in window shows the match. It doesn't play for a fan whose phone asks for less motion or who came from a link in an email. It never covers an ad's score: `/?ad` skips the opening, and the log-in window doesn't open over an ad.
 
 ## How the AI is kept honest
 
@@ -178,7 +187,7 @@ AI did a lot of the work on this project. This section says what it did, what wa
 | --- | --- | --- |
 | User research | Asking 10 friends about Cricbuzz, and searching Reddit and other social media for what fans like, what irritates them and what they wish for | Perplexity, Gemini and ChatGPT helped with the research. It is a small sample, so it is a hint and not proof. |
 | Plan | The priorities (user experience and speed first), a budget of $0, and approving the plan | AI shaped the ideas, the research and the brief into a product and technical plan. Claude suggested the tech stack, the data model, the reconnect design and the AI guardrails. |
-| Features | Most of the ideas, such as celebrating with a fan's team, the win card to share, chat rooms with codes, the ball animations, and keeping the score visible during an ad | Claude worked out the details and built them |
+| Features | Most of the ideas, such as celebrating with a fan's team, the win card to share, chat rooms with codes, the ball animations, the opening that cracks the screen, and keeping the score visible during an ad | Claude worked out the details and built them |
 | Look | References from Dribbble, Behance, GitHub projects and real cricket apps, and turning down versions | Claude designed and built the screens from them |
 | Code, tests and documents | Asking for each part, choosing skills (extra instructions) for the AI to use, and deciding what was merged | Claude wrote them, as pull requests |
 | Testing | Trying the app by hand. This found Tamil swear words getting through the chat, and led to a better log-in. Also the idea of having separate AI agents each use the app as a different cricket fan. | Claude wrote the automated tests and the 50-fan test. Six AI fans ran on 27 Dec. The two serious problems and four of the small ones they found are fixed (PR 28). They are simulated feedback, not real users. |

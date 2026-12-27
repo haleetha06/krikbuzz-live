@@ -1,11 +1,13 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Browser, type Page, type WebSocketRoute } from '@playwright/test';
+import { skipOpening } from './pretendMatch.ts';
 
 /** Opens the chat on a phone of their own. `prepare` runs before the page loads. */
 async function openChat(browser: Browser, prepare?: (page: Page) => Promise<void>): Promise<Page> {
   const context = await browser.newContext({ reducedMotion: 'reduce' });
   const page = await context.newPage();
   await prepare?.(page);
+  await skipOpening(page);
   await page.goto('/');
   await expect(page.locator('.ball').first()).toBeVisible();
   await page.getByRole('tab', { name: 'Chat' }).click();

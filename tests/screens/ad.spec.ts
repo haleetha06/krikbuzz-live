@@ -2,7 +2,7 @@ import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 import type { Prediction } from '../../shared/api.ts';
 import type { BallMessage } from '../../shared/messages.ts';
-import { openAt, twoMatches } from './pretendMatch.ts';
+import { openAt, skipOpening, twoMatches } from './pretendMatch.ts';
 
 const balls = twoMatches(1, 2);
 const endOfInnings = balls.findLast(({ run, innings }) => run === 1 && innings === 1)!;
@@ -51,6 +51,7 @@ test('the live server’s balls keep coming, in order, until the ad ends by itse
       if (message.type === 'ball') seen.push(message);
     }),
   );
+  await skipOpening(page);
   await page.goto('/?ad');
   await expect(ad(page)).toBeVisible();
   const before = seen.length;
@@ -129,6 +130,7 @@ test('a lost connection is said beside the score, and Escape closes the ad', asy
     socket.connectToServer();
     cut = () => void socket.close();
   });
+  await skipOpening(page);
   await page.goto('/?ad');
   await expect(page.locator('.mini-score .marker').first()).toBeVisible();
   await page.waitForTimeout(3_000);

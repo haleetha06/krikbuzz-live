@@ -1,0 +1,289 @@
+/*
+  The opening waits for a tap. Then: 0.3 s until the bat hits the ball, 0.5 s until the ball hits the glass, and 0.6 s of
+  cracks, which fade into the app at the end. Opening.tsx has the same times. Only transform and
+  opacity move, which phones draw without slowing down the match that is loading.
+*/
+.opening {
+  position: fixed;
+  inset: 0;
+  z-index: 5;
+  width: 100%;
+  overflow: hidden;
+  border-radius: 0;
+  /* Floodlights from the top corners, thin rings around the ball, and a glow behind it. */
+  background:
+    radial-gradient(70% 45% at 0 0, rgb(233 243 255 / 0.17), transparent),
+    radial-gradient(70% 45% at 100% 0, rgb(233 243 255 / 0.17), transparent),
+    repeating-radial-gradient(circle, transparent 0 2.9rem, rgb(243 246 242 / 0.05) 3rem 3.05rem),
+    radial-gradient(75% 40%, #2f4a26, transparent),
+    linear-gradient(#0a100e, #0b1210 45%, #15230f);
+}
+
+/* The outfield, mown in stripes that meet where the bat is. Faint, so the ball stands out. */
+.opening::before {
+  position: absolute;
+  inset: 0;
+  content: '';
+  background: repeating-conic-gradient(
+    from 90deg at 50% 53%,
+    rgb(184 255 52 / 0.085) 0 7.5deg,
+    transparent 7.5deg 15deg
+  );
+  mask-image: linear-gradient(transparent 53%, #000 90%);
+}
+
+.opening.cracked {
+  animation: to-app 0.6s linear forwards;
+}
+
+.opening svg {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: min(100vw, 75vh);
+  overflow: visible;
+  translate: -50% -50%;
+}
+
+.pitch {
+  fill: #d8bf7c;
+  opacity: 0.2;
+}
+
+.crease {
+  stroke: var(--ink);
+  stroke-width: 1.5;
+  opacity: 0.6;
+}
+
+.opening-name {
+  position: absolute;
+  top: 14%;
+  left: 0;
+  width: 100%;
+  font: var(--display);
+  font-size: 3rem;
+}
+
+.opening-start {
+  position: absolute;
+  bottom: 14%;
+  left: 50%;
+  padding: 0.75rem 1.75rem;
+  font-size: 1.125rem;
+  font-weight: 600;
+  color: var(--on-lime);
+  white-space: nowrap;
+  background: var(--lime);
+  border-radius: 2rem;
+  translate: -50%;
+  animation: glow 1.4s ease-in-out infinite alternate;
+}
+
+/* Once it plays, the words are out of the way. "Skip" is still read out. */
+:is(.flight, .cracked) :is(.opening-name, .opening-start) {
+  opacity: 0;
+  transition: opacity 0.15s;
+  animation: none;
+}
+
+/* The bat is raised and the ball in the air, until the tap. */
+.opening-ball {
+  transform: translate(-42px, -110px) scale(0.42);
+}
+
+/* From far away to larger than life. */
+.flight .opening-ball {
+  animation:
+    drop 0.3s ease-in backwards,
+    at-you 0.5s 0.3s cubic-bezier(0.7, 0, 0.95, 0.5) forwards;
+}
+
+.opening-ball circle {
+  fill: var(--lime);
+}
+
+.opening-ball path {
+  fill: none;
+  stroke: var(--on-lime);
+  stroke-width: 1.2;
+}
+
+.opening-ball .stitches {
+  stroke-dasharray: 1.6 1.4;
+}
+
+.spin {
+  rotate: -30deg;
+}
+
+.flight .spin {
+  animation: spin 0.8s linear;
+}
+
+.opening-bat {
+  transform: scale(0.42) translate(118px, 134px) rotate(50deg);
+}
+
+.flight .opening-bat {
+  opacity: 0;
+  animation: opening-swing 0.6s linear;
+}
+
+.handle {
+  fill: none;
+  stroke: #d5261a;
+  stroke-width: 11;
+  stroke-linecap: round;
+}
+
+.blade {
+  fill: #e8d3a4;
+  stroke: #b99a5b;
+  stroke-width: 2;
+}
+
+.spark {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 3;
+  opacity: 0;
+}
+
+.flight .spark {
+  animation: spark 0.25s 0.3s ease-out;
+}
+
+/* The ball flattens on the inside of the glass, then drops back. */
+.cracked .opening-ball {
+  animation: splat 0.55s ease-in forwards;
+}
+
+.cracked :is(.opening-bat, .spark) {
+  display: none;
+}
+
+.glass path {
+  fill: none;
+  stroke: #fff;
+  stroke-width: 2;
+  stroke-linejoin: round;
+  stroke-dasharray: 1;
+  animation: crack 0.1s ease-out backwards;
+}
+
+.glass .join {
+  stroke-width: 1.2;
+  stroke-dasharray: none;
+  animation: none;
+}
+
+.glass .piece {
+  fill: rgb(255 255 255 / 0.22);
+  stroke: none;
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: fall 0.45s 0.15s ease-in forwards;
+}
+
+.glass .piece:nth-child(3n) {
+  --turn: -50deg;
+  animation-delay: 0.2s;
+}
+
+@keyframes glow {
+  to {
+    transform: scale(1.06);
+  }
+}
+
+@keyframes drop {
+  from {
+    transform: translate(-42px, -110px) scale(0.42);
+  }
+  to {
+    transform: scale(0.42);
+  }
+}
+
+@keyframes at-you {
+  from {
+    transform: scale(0.42);
+  }
+  to {
+    transform: scale(8.5);
+  }
+}
+
+@keyframes splat {
+  0% {
+    transform: scale(9.8, 8.2);
+  }
+  25% {
+    opacity: 1;
+    transform: scale(8.8);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(170px) scale(5);
+  }
+}
+
+@keyframes spin {
+  from {
+    rotate: -570deg;
+  }
+}
+
+/* The bat is far away, so it is small. It reaches the ball half way, at 0.3 s. */
+@keyframes opening-swing {
+  0% {
+    opacity: 1;
+    transform: scale(0.42) translate(118px, 134px) rotate(50deg);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(0.42) translate(118px, 134px) rotate(-36deg);
+  }
+  80% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: scale(0.42) translate(118px, 134px) rotate(-115deg);
+  }
+}
+
+@keyframes spark {
+  from {
+    opacity: 1;
+    transform: scale(0.2);
+  }
+  to {
+    opacity: 0;
+    transform: scale(1.2);
+  }
+}
+
+@keyframes crack {
+  from {
+    stroke-dashoffset: 1;
+  }
+}
+
+@keyframes fall {
+  to {
+    opacity: 0;
+    transform: translateY(190px) rotate(var(--turn, 40deg));
+  }
+}
+
+@keyframes to-app {
+  0%,
+  75% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
