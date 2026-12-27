@@ -9,6 +9,8 @@ import { ResultCard } from '../team/ResultCard.tsx';
 import { TeamPicker } from '../team/TeamPicker.tsx';
 import { TeamPrompt } from '../team/TeamPrompt.tsx';
 import { useTeam } from '../team/TeamProvider.tsx';
+import { AdBreak } from '../ad/AdBreak.tsx';
+import { useAdBreak } from '../ad/useAdBreak.ts';
 import { AdminControls } from './AdminControls.tsx';
 import { Board } from './Board.tsx';
 import { Feed } from './Feed.tsx';
@@ -52,6 +54,8 @@ export function MatchScreen({ matchId }: { matchId: string }) {
   const tab = isWide && chosenTab === 'live' ? 'predict' : chosenTab;
   const predictions = usePredictions(matchId, live, tab === 'predict' ? null : openPredict);
   const tabs = Object.entries(TABS).filter(([value]) => !isWide || value !== 'live');
+  // Only on the Live tab, so an ad never interrupts a prediction, a message or a question.
+  const ad = useAdBreak(lastBall, chosenTab === 'live' && !isSaved);
 
   const feed = (
     <>
@@ -69,7 +73,12 @@ export function MatchScreen({ matchId }: { matchId: string }) {
       {failed ? (
         <LoadProblem what="the match" onRetry={live.retry} />
       ) : (
-        <Feed balls={balls} missed={missed} onDismissMissed={live.dismissMissed} />
+        <Feed
+          balls={balls}
+          missed={missed}
+          onDismissMissed={live.dismissMissed}
+          onPlayAd={isSaved ? null : ad.start}
+        />
       )}
     </>
   );
@@ -118,6 +127,16 @@ export function MatchScreen({ matchId }: { matchId: string }) {
         </Tabs.List>
       </main>
       <Toaster position="bottom-center" duration={3500} offset={72} mobileOffset={TOAST_OFFSET} />
+      {ad.isOn && lastBall && !isSaved && (
+        <AdBreak
+          ball={lastBall}
+          balls={balls}
+          isLost={liveCount > 0 && !isLive}
+          reaction={reaction}
+          spoken={spoken}
+          onClose={ad.stop}
+        />
+      )}
     </Tabs.Root>
   );
 }
