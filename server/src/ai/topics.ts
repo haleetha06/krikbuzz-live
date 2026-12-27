@@ -49,7 +49,7 @@ export const TOPICS = {
     answer: lastWicket,
   },
   recent_overs: {
-    when: 'Runs and wickets over the last few overs, such as the last 5 overs.',
+    when: 'Runs, wickets and the run rate over the last few overs, such as the last 5 overs.',
     keywords: /\b(last|past|previous|latest|final) (\d{1,2}|[a-z]+) overs\b/i,
     answer: recentOvers,
   },
@@ -265,7 +265,9 @@ function recentOvers(question: string, all: Delivery[]): Answer {
   const first = overs[0][0].over;
   const range = first === lastBall.over ? `over ${first}` : `overs ${first} to ${lastBall.over}`;
   const where = `${lastBall.battingTeam} innings (${range}${isRunning ? ', the last one still going' : ''})`;
-  const figures = `${count(runsIn(recent), 'run')} and ${count(wicketsIn, 'wicket')}`;
+  const legalBalls = recent.filter((ball) => ball.isLegal).length;
+  const rate = legalBalls > 0 ? `, ${runRate(runsIn(recent), legalBalls)} an over` : '';
+  const figures = `${count(runsIn(recent), 'run')} and ${count(wicketsIn, 'wicket')}${rate}`;
   if (overs.length < asked) {
     return found(`Only ${count(overs.length, 'over')} of the ${where} so far: ${figures}.`);
   }
