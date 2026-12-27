@@ -47,8 +47,8 @@ export function MatchScreen({ matchId }: { matchId: string }) {
     () => (lastBall && cheering && !isSaved ? reactionTo(lastBall, cheering) : null),
     [lastBall, cheering, isSaved],
   );
-  const spoken = useAlerts(lastBall, reaction);
   const sound = useSound(lastBall, reaction);
+  const spoken = useAlerts(lastBall, reaction);
   const ended = balls && !isSaved ? justEnded(balls) : null;
   const endedTeam = ended?.run === closedResult ? null : cheeringFor(choice, ended);
   // On a laptop the feed is always on the left, so it needs no tab.
