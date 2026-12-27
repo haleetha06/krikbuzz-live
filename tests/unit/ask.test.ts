@@ -80,9 +80,10 @@ describe('answers from the stored balls, with no AI', () => {
     ['How did Megham get out?', 'run out by Neel Samudra'],
     ['How many wickets have Monsoon XI lost?', '1 wicket for Monsoon XI: Arun Megham (0)'],
     ['Who won?', 'The match is not over yet'],
-    ['How many runs in the last 2 overs of the first innings?', 'In the last 2 overs of the Monsoon XI innings (overs 1 to 2): 22 runs and 1 wicket.'],
-    ['How many wickets fell in the last five overs?', 'Only 1 over of the Harbour Kites innings (over 1, the last one still going) so far: 6 runs and 1 wicket.'],
-    ['runs in the past 1 overs for Monsoon', 'In the last 1 over of the Monsoon XI innings (over 2): 10 runs and 0 wickets.'],
+    ['How many runs in the last 2 overs of the first innings?', 'In the last 2 overs of the Monsoon XI innings (overs 1 to 2): 22 runs and 1 wicket, 11 an over.'],
+    ['How many wickets fell in the last five overs?', 'Only 1 over of the Harbour Kites innings (over 1, the last one still going) so far: 6 runs and 1 wicket, 18 an over.'],
+    ['What is the run rate in the last 2 overs of the first innings?', '22 runs and 1 wicket, 11 an over.'],
+    ['runs in the past 1 overs for Monsoon', 'In the last 1 over of the Monsoon XI innings (over 2): 10 runs and 0 wickets, 10 an over.'],
   ])('%s', async (question, expected) => {
     expect(await ask(question)).toContain(expected);
   });
